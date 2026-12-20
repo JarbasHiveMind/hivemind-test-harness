@@ -21,7 +21,7 @@ from tests.conftest import (
     VOICE_TYPES,
     make_ovoscope_agent,
     SKILL_HELLO, SKILL_DATETIME, SKILL_FALLBACK,
-    skill_missing, make_utterance, intent_matched,
+    skill_missing, make_utterance, intent_matched, utterance_ended,
     wait_for_skill_intents,
 )
 
@@ -112,7 +112,9 @@ class TestRelayBlacklistPropagation:
         s0.send(make_utterance("hello world", DEFAULT_PIPELINE, s0.shim.session_id))
         messages = cap.wait(timeout=15)
 
-        # hello-world should be blocked at the relay level
+        assert utterance_ended(messages), (
+            f"The utterance did not reach the end of the pipeline.\nCaptured: {[m.msg_type for m in messages]}"
+        )
         assert intent_matched(messages, SKILL_HELLO) is None, (
             f"Blacklisted skill at relay level should not execute.\nCaptured: {[m.msg_type for m in messages]}"
         )
@@ -127,8 +129,7 @@ class TestRelayBlacklistPropagation:
         s0.send(make_utterance("what time is it", DEFAULT_PIPELINE, s0.shim.session_id))
         messages = cap.wait(timeout=15)
 
-        speak = next((m for m in messages if m.msg_type == SpecMessage.SPEAK), None)
-        assert speak is not None, (
+        assert intent_matched(messages, SKILL_DATETIME) is not None, (
             f"Non-blacklisted skill should work through relay.\n"
             f"Captured: {[m.msg_type for m in messages]}"
         )
@@ -149,16 +150,12 @@ class TestLeafBlacklistAtRelay:
         s0.send(make_utterance("what time is it", DEFAULT_PIPELINE, s0.shim.session_id))
         messages = cap.wait(timeout=15)
 
-        # Date-time should be blocked for S0
-        speaks = [m for m in messages if m.msg_type == SpecMessage.SPEAK]
-        # Should get fallback or intent failure, not date-time response
-        if speaks:
-            # If there's a speak, it should be from fallback, not date-time
-            for s in speaks:
-                meta = s.data.get("meta", {})
-                assert meta.get("skill") != SKILL_DATETIME, (
-                    "Date-time skill should be blacklisted for S0"
-                )
+        assert utterance_ended(messages), (
+            f"The utterance did not reach the end of the pipeline.\nCaptured: {[m.msg_type for m in messages]}"
+        )
+        assert intent_matched(messages, SKILL_DATETIME) is None, (
+            f"Date-time skill should be blacklisted for S0.\nCaptured: {[m.msg_type for m in messages]}"
+        )
 
     def test_non_blacklisted_skill_at_leaf(self, relay_leaf_blacklist_topology):
         """TS-RACL-04 — hello-world not blacklisted for S0; works normally."""
