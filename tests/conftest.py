@@ -493,14 +493,17 @@ def skill_not_ready(reason: str) -> None:
 def intent_matched(messages: list, skill_id: str, intent: str = None):
     """Return the ``ovos.intent.matched`` message for `skill_id`, or None.
 
-    With `intent`, the match must also name the intent `<skill_id>:<intent>`.
+    With `intent`, the match must also name that intent. OVOS-PIPELINE-1 §9.2
+    gives the bare name (ovos-core#1110); older ovos-core releases send
+    `<skill_id>:<intent>`, so both forms match.
     The notification carries the skill id, so a test that only needs "this
     skill handled the utterance" does not depend on the handler name.
     """
+    names = {intent, f"{skill_id}:{intent}"}
     for m in messages:
         if m.msg_type != "ovos.intent.matched" or m.data.get("skill_id") != skill_id:
             continue
-        if intent is None or m.data.get("intent_name") == f"{skill_id}:{intent}":
+        if intent is None or m.data.get("intent_name") in names:
             return m
     return None
 
