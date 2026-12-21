@@ -174,7 +174,12 @@ def test_key_is_refused_after_five_failures_until_the_window_passes(cell):
     # The limit is per key, not a global handshake ban.
     assert cell.attempt("key-b", "10.0.0.3", PSK)[1]
 
-    cell.clock.now += 60
+    cell.clock.now += 59
+    client, completed = cell.attempt("key-a", "10.0.0.2", PSK)
+    assert not completed, "the key window expired before 60 seconds"
+    client.send.assert_not_called()  # still refused before Noise message 2
+
+    cell.clock.now += 1
     assert cell.attempt("key-a", "10.0.0.2", PSK)[1]
 
 
@@ -182,6 +187,7 @@ def test_ip_is_refused_after_twenty_failures(cell):
     for i in range(20):
         client, completed = cell.attempt(f"key-{i}", "10.0.0.9", WRONG_PSK)
         assert not completed
+        assert client.send.call_count == 1  # each failure reached Noise message 2
 
     client, completed = cell.attempt("key-20", "10.0.0.9", PSK)
     assert not completed, "the server accepted an IP after twenty failed handshakes"
