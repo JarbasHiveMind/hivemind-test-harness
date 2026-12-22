@@ -4,14 +4,15 @@ TS-CASCADE-01..05 — CASCADE message type scenarios.
 CASCADE = PROPAGATE(BUS) with response. Floods entire hive, collects
 answers from ALL agents. Diverse opinions before picking.
 """
+import threading
+import time
 import uuid
 
-import pytest
 from ovos_bus_client.message import Message
 
 from hivemind_bus_client.message import HiveMessage, HiveMessageType
 from hivescope.topology import TopologyBuilder
-from tests.conftest import PollTimeout, poll_until
+from tests.conftest import poll_until
 
 # The answering node runs the agent off its IOLoop (HiveMind-core 5.3.6a1), so
 # an answer reaches the originator, or the select callback, after ``send``
@@ -233,15 +234,38 @@ class TestCascadeSelectCallback:
         assert selected[0][0] == query_id
 
     def test_select_callback_none_does_not_emit(self, minimal_topology):
-        """When callback returns None, no message is emitted (waiting for more)."""
+        """When callback returns None, no message is emitted (waiting for more).
+
+        The cell waits for the agent's stream to end (ovos.utterance.handled)
+        and for hivemind-core to finish the query, then counts speaks by the
+        agent's internal query_id, so a late chunk in the stream or a wrong
+        speak from core is still counted (#81).
+        """
         b = minimal_topology
         s0 = b.get_satellite("S0")
         m0 = b.get_master("M0")
 
         query_id = "c-select-02"
-        _setup_agent_responder(m0, query_id, answer="waiting")
         _grant_query_access(m0, s0)
+        bus = m0.agent_protocol.bus
+        agent_query_ids = []
 
+        def _responder(msg: Message):
+            qid = msg.context.get("query_id")
+            agent_query_ids.append(qid)
+            bus.emit(Message("speak", {"utterance": "waiting"},
+                             {"query_id": qid, "source": "skills"}))
+
+            def _late_speak():
+                time.sleep(2.0)
+                bus.emit(Message("speak", {"utterance": "late"},
+                                 {"query_id": qid, "source": "skills"}))
+                bus.emit(Message("ovos.utterance.handled", {},
+                                 {"query_id": qid}))
+
+            threading.Thread(target=_late_speak, daemon=True).start()
+
+        bus.on("recognizer_loop:utterance", _responder)
         invoked = []
 
         def _select(qid, responses):
@@ -251,18 +275,38 @@ class TestCascadeSelectCallback:
         m0.hm_protocol.cascade_select_callback = _select
 
         emitted = []
-        m0.agent_protocol.bus.on(
-            "speak", lambda m: emitted.append(m.data.get("utterance")))
+        bus.on("speak", lambda m: emitted.append(
+            (m.context.get("query_id"), m.data.get("utterance"))))
+        handled = []
+        bus.on("ovos.utterance.handled",
+               lambda m: handled.append(m.context.get("query_id")))
 
         msg = _cascade_msg(query_id=query_id, originator_peer=s0.peer)
         s0.send(msg)
 
         poll_until(lambda: invoked, timeout=ANSWER_TIMEOUT,
                    message="cascade_select_callback should be invoked")
-        # the agent's own single speak is the only one allowed on the bus
-        with pytest.raises(PollTimeout):
-            poll_until(lambda: len(emitted) > 1,
-                       timeout=1.0)
+        poll_until(lambda: agent_query_ids, timeout=ANSWER_TIMEOUT,
+                   message="the agent should answer the cascade")
+        agent_qid = agent_query_ids[0]
+        # Wait for the agent's stream to end before counting speaks (#81).
+        poll_until(lambda: agent_qid in handled, timeout=ANSWER_TIMEOUT,
+                   message="agent stream should end with ovos.utterance.handled")
+        # Core takes the late chunk and the end of the stream on a worker
+        # thread, and can emit after the last callback returns. It has no
+        # public "query done" signal, so read its in-flight counter.
+        poll_until(lambda: len(invoked) >= 2
+                   and m0.hm_protocol._query_in_flight == 0,
+                   timeout=ANSWER_TIMEOUT,
+                   message="hivemind-core should finish the query")
+        query_speaks = [utterance for qid, utterance in emitted
+                        if qid == agent_qid]
+        other_speaks = [utterance for qid, utterance in emitted
+                        if qid != agent_qid]
+        assert query_speaks == ["waiting", "late"], (
+            f"expected exactly the agent's two chunks, got {query_speaks}")
+        assert other_speaks == [], (
+            f"callback returned None but other speaks appeared: {other_speaks}")
 
 
 class TestCascadeResponseMetadata:
