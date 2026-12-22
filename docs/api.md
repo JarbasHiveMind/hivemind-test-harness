@@ -1,7 +1,7 @@
 # API Reference: hivemind-test-harness
 
 > These classes live in the [hivescope](https://github.com/JarbasHiveMind/hivescope)
-> package (`hivescope>=0.6.2a1`, see `pyproject.toml`), not in this repo. This
+> package (`hivescope>=0.8.14a1`, see `pyproject.toml`), not in this repo. This
 > page mirrors them here for convenience; hivescope's own docs are the source
 > of truth and take precedence on any conflict.
 
