@@ -268,7 +268,6 @@ class TestObserveIsPostAdmissionOnly:
     alone, because the requirement is about what reaches the agent bus.
     """
 
-    @pytest.mark.clause("POLICY-1/2/d0e6.2")
     def test_a_raising_observer_does_not_stop_delivery(self):
         ALLOWED = "recognizer_loop:utterance"
         observer = ExplodingObserver()

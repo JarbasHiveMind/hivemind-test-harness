@@ -405,7 +405,7 @@ jobs:
         overwrite: true
 
   spec-coverage-lint:
-    # The marks, the status file and the clause list, with no HiveMind installed.
+    # The marks, the status file and the gate itself, with no HiveMind installed.
     runs-on: ubuntu-latest
 
     steps:
@@ -421,11 +421,6 @@ jobs:
     - name: Check the marks and the status file
       shell: bash  # with pipefail, so that the exit code of the gate counts
       run: python3 spec_coverage/gate.py --gaps | tee -a "$GITHUB_STEP_SUMMARY"
-
-    - name: Check the clause list against the specs
-      run: |
-        git clone -q --filter=blob:none https://github.com/JarbasHiveMind/architecture.git "$RUNNER_TEMP/architecture"
-        python3 spec_coverage/extract.py "$RUNNER_TEMP/architecture" --check
 
     - name: Test the gate and the shard lists
       run: |

@@ -9,7 +9,8 @@ The [ten specifications](https://github.com/JarbasHiveMind/architecture) of
 HiveMind hold the requirements of the protocol. `spec_coverage/clauses.tsv`
 lists each sentence with a MUST or SHOULD keyword, and the commit of
 `architecture` that the list comes from. A sentence with two keywords gives
-two clauses.
+two clauses. The repository of the specifications is private, so the list holds
+the id and the level of a clause, not its text.
 
 An id looks like `CRYPTO-1/3.4/1a78`: the specification, the section and a hash
 of the sentence. An edit in another sentence does not move an id. An edit in the
@@ -56,9 +57,9 @@ A marked test for a known defect needs
 
 | Job | Red when |
 |---|---|
-| `spec-coverage-lint` | a clause has no mark and no line; a clause has both; a mark or a line names an unknown id; the list differs from the specifications at the recorded commit |
+| `spec-coverage-lint` | a clause has no mark and no line; a clause has both; a mark or a line names an unknown id; a test of the gate fails |
 | `spec-coverage` | a marked test ran in no job, was skipped in every job, or failed |
-| `spec-drift` (nightly) | `architecture` dev has a changed clause; a test of an `elsewhere` line is gone |
+| `spec-elsewhere` (nightly) | a test of an `elsewhere` line is gone |
 
 Each test job writes the outcome of its marked tests to a file, with
 `--clause-results` in `PYTEST_ADDOPTS`, and uploads it. `spec-coverage` joins
@@ -67,8 +68,13 @@ test, but it cannot tell whether the CI of the other repository skips it.
 
 ### Update the clause list
 
+CI cannot read the private repository, so do this with a clone of it when a
+specification changes:
+
 ```bash
-python spec_coverage/extract.py <clone of architecture> origin/dev
+python spec_coverage/extract.py <clone of architecture> origin/dev --check  # show the changes
+python spec_coverage/extract.py <clone of architecture> origin/dev          # write the list
+python spec_coverage/extract.py <clone of architecture> --text              # read the sentences
 python spec_coverage/gate.py
 ```
 

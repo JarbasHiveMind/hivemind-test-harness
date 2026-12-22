@@ -3,6 +3,7 @@
 
     python spec_coverage/extract.py <architecture clone> [<commit or ref>]
     python spec_coverage/extract.py <architecture clone> [<commit or ref>] --check
+    python spec_coverage/extract.py <architecture clone> --text
 
 A clause id is ``<spec>/<section>/<hash>``. The hash covers the words of the
 sentence, so an edit elsewhere never moves an id, and an edit of the sentence
@@ -11,7 +12,9 @@ always changes it. A sentence with several keywords gives one clause for each,
 
 The "Conformance" section of each spec repeats the body and is left out.
 ``--check`` writes nothing and fails when the committed list differs from the
-specs, at the recorded commit if no other is given.
+specs, at the recorded commit if no other is given. ``--text`` prints the
+sentence of each clause. The architecture repository is private, so the list
+holds no text, and CI cannot run this script.
 """
 import argparse
 import hashlib
@@ -106,16 +109,10 @@ def extract(repo, commit):
     return rows
 
 
-def render(repo, commit):
-    rows = extract(repo, commit)
+def render(rows, commit):
     head = (f"# JarbasHiveMind/architecture {commit}\n"
-            "# Written by extract.py. Do not edit.\nid\tlevel\ttext\n")
-    return head + "".join("\t".join(row) + "\n" for row in rows)
-
-
-def ids(text):
-    return {line.split("\t")[0]: line.split("\t")[2]
-            for line in text.splitlines()[3:]}
+            "# Written by extract.py. Do not edit.\nid\tlevel\n")
+    return head + "".join(f"{clause}\t{level}\n" for clause, level, _ in rows)
 
 
 def main():
@@ -123,11 +120,21 @@ def main():
     parser.add_argument("repo")
     parser.add_argument("ref", nargs="?")
     parser.add_argument("--check", action="store_true")
+    parser.add_argument("--text", action="store_true")
     args = parser.parse_args()
-    old = LIST.read_text() if LIST.exists() else "\n\n\n"
-    ref = args.ref or (old.split()[2] if args.check else "origin/dev")
-    new = render(args.repo, git(args.repo, "rev-parse", ref).strip())
-    before, after = ids(old), ids(new)
+    old = LIST.read_text()
+    recorded = old.split()[2]
+    old_rows = extract(args.repo, recorded)
+    if args.text:
+        for row in old_rows:
+            print(*row, sep="\t")
+        return
+    ref = args.ref or (recorded if args.check else "origin/dev")
+    commit = git(args.repo, "rev-parse", ref).strip()
+    rows = extract(args.repo, commit)
+    new = render(rows, commit)
+    before = {clause: text for clause, _, text in old_rows}
+    after = {clause: text for clause, _, text in rows}
     for clause in sorted(before.keys() - after.keys()):
         print(f"gone  {clause}  {before[clause]}")
     for clause in sorted(after.keys() - before.keys()):
