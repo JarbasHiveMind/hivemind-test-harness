@@ -237,8 +237,9 @@ class TestCascadeSelectCallback:
         """When callback returns None, no message is emitted (waiting for more).
 
         The cell waits for the agent's stream to end (ovos.utterance.handled)
-        and counts speaks keyed by the agent's internal query_id, so a chunk
-        that arrives late in the stream is still counted (#81).
+        and for hivemind-core to finish the query, then counts speaks by the
+        agent's internal query_id, so a late chunk in the stream or a wrong
+        speak from core is still counted (#81).
         """
         b = minimal_topology
         s0 = b.get_satellite("S0")
@@ -291,6 +292,13 @@ class TestCascadeSelectCallback:
         # Wait for the agent's stream to end before counting speaks (#81).
         poll_until(lambda: agent_qid in handled, timeout=ANSWER_TIMEOUT,
                    message="agent stream should end with ovos.utterance.handled")
+        # Core takes the late chunk and the end of the stream on a worker
+        # thread, and can emit after the last callback returns. It has no
+        # public "query done" signal, so read its in-flight counter.
+        poll_until(lambda: len(invoked) >= 2
+                   and m0.hm_protocol._query_in_flight == 0,
+                   timeout=ANSWER_TIMEOUT,
+                   message="hivemind-core should finish the query")
         query_speaks = [utterance for qid, utterance in emitted
                         if qid == agent_qid]
         other_speaks = [utterance for qid, utterance in emitted
