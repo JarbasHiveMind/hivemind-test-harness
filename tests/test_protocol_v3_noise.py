@@ -28,7 +28,6 @@ The tests need the ``hivemind-core`` and ``ovos-messagebus`` console scripts (th
 and fail in CI, where a skip would hide that the module never runs.
 """
 import json
-import logging
 import os
 import shutil
 import signal
@@ -45,6 +44,7 @@ from hivemind_bus_client.message import HiveMessage, HiveMessageType
 
 from tests.conftest import free_port
 from ovos_bus_client.message import Message
+from ovos_utils.log import LOG
 
 # ---------------------------------------------------------------------------
 # console scripts
@@ -347,17 +347,20 @@ def test_v3_noise_handshake_and_encrypted_roundtrip(hub):
 # ---------------------------------------------------------------------------
 # 2. wrong password — the Noise authentication fails, no session
 # ---------------------------------------------------------------------------
-def test_wrong_password_fails_fast(hub, caplog):
+def test_wrong_password_fails_fast(hub, monkeypatch):
     """The client is the side that detects the wrong password: the server's
     Noise message 2 is authenticated with the PSK, so the client cannot read it
     and aborts. ``connect()`` then runs out of retries."""
     hub.start_core()
+    # LOG's loggers do not propagate, so caplog misses their records
+    errors = []
+    monkeypatch.setattr(LOG, "error", lambda msg, *a, **kw: errors.append(msg))
 
     with pytest.raises(RuntimeError, match="timed out waiting for handshake"):
         _connect(hub, STRONG_KEY, "WRONG-passw0rd-Zzz!!", retries=2)
     # the timeout alone would also pass on a server that never answered
     assert ("aborting protocol v3 connection: Noise handshake authentication "
-            "failure") in caplog.text
+            "failure") in errors
     assert "Noise session established" not in hub.core_log()
 
 
@@ -434,26 +437,33 @@ def test_default_pattern_is_xxpsk2(hub):
     assert payload["noise"]["patterns"] == ["XXpsk2"], payload
 
 
-def test_kkpsk0_negotiated_on_reconnect(hub, caplog):
+def test_kkpsk0_negotiated_on_reconnect(hub, monkeypatch):
     """CRYPTO-1 §3.4.2 — once both peers hold each other's static keys, KKpsk0
     SHOULD be the negotiated pattern on reconnection. The client names the
-    pattern of an established session only in its log."""
-    caplog.set_level(logging.INFO)
+    pattern in the first Noise frame that it sends."""
+    def connect_and_get_pattern(client):
+        patterns, emit = [], client.emit
+
+        def record(message, *args, **kwargs):
+            if message.msg_type == HiveMessageType.HANDSHAKE:
+                patterns.append(message.payload["noise"].get("pattern"))
+            return emit(message, *args, **kwargs)
+
+        monkeypatch.setattr(client, "emit", record)
+        try:
+            client.connect(site_id="e2e", handshake_max_retries=5)
+            assert client.noise_transport is not None
+        finally:
+            client.close()
+        # XXpsk2 sends a second frame, which names no pattern. A KKpsk0 that
+        # fails is followed by an XXpsk2 attempt, so the last name counts.
+        return [p for p in patterns if p][-1]
+
     hub.start_core(logname="core_kk.log")
 
-    c1 = _connect(hub, STRONG_KEY, STRONG_PW, retries=5)
-    c1.close()
-    assert "Noise session established (pattern=XXpsk2)" in caplog.text
-    caplog.clear()
-
-    # Reconnect WITHOUT clearing pins so KKpsk0 becomes eligible.
-    c2 = _client(hub, STRONG_KEY, STRONG_PW)
-    try:
-        c2.connect(site_id="e2e", handshake_max_retries=5)
-        assert "Noise session established (pattern=KKpsk0)" in caplog.text
-        assert c2.noise_transport is not None
-    finally:
-        c2.close()
+    assert connect_and_get_pattern(_client(hub, STRONG_KEY, STRONG_PW)) == "XXpsk2"
+    # the second client reads the pin that the first one stored
+    assert connect_and_get_pattern(_client(hub, STRONG_KEY, STRONG_PW)) == "KKpsk0"
 
 
 # ---------------------------------------------------------------------------
