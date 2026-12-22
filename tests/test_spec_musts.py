@@ -1752,7 +1752,6 @@ class TestBuiltinGatesAreNotRemovable:
             MessageTypeACLPolicy, DefaultSessionPolicy, _AllowAll], \
             "the builtin gates must be prepended to a caller-supplied chain"
 
-    @pytest.mark.clause("POLICY-1/4/7c6c")
     def test_the_gate_cannot_be_reordered_behind_another_policy(
             self, minimal_topology):
         from hivemind_core.policy import (DefaultSessionPolicy,
@@ -1773,7 +1772,6 @@ class TestBuiltinGatesAreNotRemovable:
             MessageTypeACLPolicy, DefaultSessionPolicy, _RunsFirst], \
             "the builtin gates must run first, and a listed copy must not be duplicated"
 
-    @pytest.mark.clause("POLICY-1/5/02a1")
     def test_the_builtin_gates_are_never_optional(self, minimal_topology):
         """A gate marked optional would swallow its own exceptions and let the
         message through — the gates are mandatory, so an error fails closed."""

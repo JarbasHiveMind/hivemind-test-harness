@@ -167,6 +167,7 @@ POLICY-1/4/55ca	gap	the whitelist tests drop the cached user themselves, which h
 POLICY-1/4/c40b	untestable	a rule for the operator of a deployment
 POLICY-1/4/1a8a	elsewhere	JarbasHiveMind/hivemind-ovos-agent-plugin tests/test_session_owned_delivery.py::test_types_outside_allowed_types_are_still_delivered
 POLICY-1/4.1/140a	elsewhere	JarbasHiveMind/HiveMind-core tests/test_session_isolation.py::TestReservedDefaultSession::test_core_policy_chain_denies_a_non_admin_default_session
+POLICY-1/5/02a1	gap	the test calls a private method and puts no mark on the gate itself
 POLICY-1/6/5211.1	gap
 POLICY-1/6/5211.2	gap
 TRANSPORT-1/2/150c	untestable	introduces the list of requirements below it
