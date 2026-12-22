@@ -11,7 +11,6 @@ TS-RACL-01 through TS-RACL-05
 """
 
 import pytest
-from ovos_bus_client.message import Message
 from ovos_spec_tools import SpecMessage
 
 from hivescope.topology import TopologyBuilder

@@ -17,7 +17,6 @@ TS-RL-01 through TS-RL-05
 import threading
 
 import pytest
-from ovos_bus_client.message import Message
 from ovos_spec_tools import SpecMessage
 
 from hivescope.topology import TopologyBuilder
@@ -26,8 +25,7 @@ from tests.conftest import (
     open_capture,
     make_ovoscope_agent,
     SKILL_HELLO, SKILL_VOLUME,
-    skill_missing, make_utterance, assert_types_in_order,
-    wait_for_satellite_message,
+    skill_missing, make_utterance, wait_for_satellite_message,
     wait_for_skill_intents,
 )
 
