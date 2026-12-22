@@ -124,6 +124,8 @@ class TestRelayUtterance:
         b, agent = relay_topology
         agent.clear()
         s0 = b.get_satellite("S0")
+        # an earlier cell's speak must not satisfy the wait below
+        s0.recorder.clear()
 
         cap = open_capture(agent)
         s0.send(make_utterance("hello world", HELLO_PIPELINE, s0.shim.session_id))

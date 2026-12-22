@@ -175,6 +175,8 @@ class TestLeafBlacklistAtRelay:
         b, agent = relay_leaf_blacklist_topology
         agent.clear()
         s0 = b.get_satellite("S0")
+        # an earlier cell's speak must not satisfy the wait below
+        s0.recorder.clear()
 
         from tests.conftest import wait_for_satellite_message
 
