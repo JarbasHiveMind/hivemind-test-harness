@@ -170,6 +170,7 @@ class TestRegisteredTextEncodings:
         assert {e.value for e in SupportedEncodings} == _SPEC_ENCODINGS
 
     @pytest.mark.parametrize("encoding", list(SupportedEncodings), ids=lambda e: e.value)
+    @pytest.mark.clause("WIRE-1/3/f241")
     def test_every_offered_encoding_actually_round_trips(self, encoding):
         """MUST NOT offer an encoding it does not implement — proven by using
         it, not by asserting a lookup table is populated."""
@@ -236,6 +237,7 @@ class TestUnknownFrameFormatVersionRejected:
     Rejecting is the only safe behaviour.
     """
 
+    @pytest.mark.clause("WIRE-1/4.1/03cc")
     def test_future_frame_format_version_is_rejected(self):
         with pytest.raises(UnsupportedProtocolVersion):
             decode_bitstring(_frame_with_format_version(2))
@@ -283,6 +285,7 @@ class TestFrozenWireCodeAssignment:
             "every frame of the changed type on peers that cannot be updated")
 
     @pytest.mark.parametrize("hive_type", sorted(_FROZEN_CODES, key=lambda t: t.value))
+    @pytest.mark.clause("WIRE-1/4.2/1102")
     def test_each_frozen_code_round_trips_to_its_own_type(self, hive_type):
         """The registry is only meaningful if a frame encoded under a code
         decodes back as the same type — the table and the codec must not
@@ -313,6 +316,7 @@ class TestUnassignedWireCodeRejected:
         assert free, "the 5-bit code space is full — the registry outgrew WIRE-1 §4.2"
         return free[-1]
 
+    @pytest.mark.clause("WIRE-1/4.2/2f56.2")
     def test_frame_with_unassigned_type_code_is_rejected(self):
         code = self._unassigned_code()
         s = BitArray()
@@ -329,6 +333,7 @@ class TestUnassignedWireCodeRejected:
         with pytest.raises(ValueError):
             decode_bitstring(s.bytes)
 
+    @pytest.mark.clause("WIRE-1/4.2/2f56.1")
     def test_sender_refuses_to_binarize_a_type_with_no_code(self):
         """The mirror-image MUST: a type with no assigned code cannot be sent
         as a binary frame. INTERCOM is the only such type today; encoding it
@@ -384,6 +389,7 @@ class TestFrameCompression:
     def _big_payload(self):
         return Message("speak", {"utterance": "compress me. " * 40})
 
+    @pytest.mark.clause("WIRE-1/6/3961")
     def test_compressed_frame_round_trips_metadata_and_payload_independently(self):
         meta = {"query_id": "q-1", "note": "metadata compresses on its own. " * 10}
         frame = get_bitstring(hive_type=HiveMessageType.BUS,
@@ -415,6 +421,7 @@ class TestFrameCompression:
         (Message("speak", {"utterance": "hi"}), "tiny"),
         (Message("speak", {"utterance": "compress me. " * 40}), "large"),
     ], ids=["tiny", "large"])
+    @pytest.mark.clause("WIRE-1/6/cad9.1")
     def test_auto_mode_never_enlarges_a_frame(self, payload, label):
         """WIRE-1 §6 SHOULD: the sender sets the flag only when worthwhile.
         The observable form is that the auto-chosen framing is never bigger

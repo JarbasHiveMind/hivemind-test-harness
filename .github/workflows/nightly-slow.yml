@@ -57,3 +57,22 @@ jobs:
           --ignore=tests/test_solver_harness.py \
           --ignore=tests/test_js_e2e.py \
           --ignore=tests/test_protocol_v3_noise.py
+
+  spec-drift:
+    # Red when architecture dev changes a clause, or when a test that
+    # status.tsv names in another repository is gone.
+    runs-on: ubuntu-latest
+
+    steps:
+    - uses: actions/checkout@v7
+      with:
+        persist-credentials: false
+
+    - name: Compare the clause list with architecture dev
+      run: |
+        git clone -q --filter=blob:none https://github.com/JarbasHiveMind/architecture.git "$RUNNER_TEMP/architecture"
+        python3 spec_coverage/extract.py "$RUNNER_TEMP/architecture" origin/dev --check
+
+    - name: Look up the tests in other repositories
+      if: ${{ !cancelled() }}
+      run: python3 spec_coverage/gate.py --elsewhere

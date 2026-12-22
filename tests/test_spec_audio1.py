@@ -193,6 +193,7 @@ class TestPayloadBytesAreNeverSelfDescribing:
     sending byte-identical payloads under two tags.
     """
 
+    @pytest.mark.clause("WIRE-1/5/d275.1")
     def test_identical_bytes_under_two_tags_reach_two_handlers(self, minimal_topology):
         b = minimal_topology
         _send(b, HiveMindBinaryPayloadType.RAW_AUDIO,

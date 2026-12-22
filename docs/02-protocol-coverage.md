@@ -1,14 +1,79 @@
 # Protocol Coverage
 
-Test coverage status for all HiveMind protocol message types, binary payload
-types, and related features.
+The first section shows how to read the coverage of the specifications. The
+other sections list the test modules and the behaviour that each one tests.
 
-**404 tests across 47 modules** collect in a plain checkout. Four embedded
-modules (68 more tests) skip themselves unless the MicroPython client checkout
-is present — point `HIVEMIND_MICROPYTHON_CLIENT` at it, or CI's
-`micropython-e2e` job supplies it. Regenerate the counts below with::
+## Clauses of the specifications
 
-    python -m pytest tests --collect-only -q
+The [ten specifications](https://github.com/JarbasHiveMind/architecture) of
+HiveMind hold the requirements of the protocol. `spec_coverage/clauses.tsv`
+lists each sentence with a MUST or SHOULD keyword, and the commit of
+`architecture` that the list comes from. A sentence with two keywords gives
+two clauses.
+
+An id looks like `CRYPTO-1/3.4/1a78`: the specification, the section and a hash
+of the sentence. An edit in another sentence does not move an id. An edit in the
+sentence itself gives a new id, so its test shows up for review.
+
+These commands print the coverage. CI writes the same table in the summary of
+the `spec-coverage` job:
+
+```bash
+python spec_coverage/gate.py           # the table by specification
+python spec_coverage/gate.py --gaps    # also each clause with no test
+```
+
+### Mark a test
+
+```python
+@pytest.mark.clause("CRYPTO-1/3.4/1a78")
+def test_psk_derivation_matches_the_specification():
+```
+
+Put the mark on a test only when all of these are true:
+
+- the test drives the public entry points;
+- the test turns red when the implementation breaks the clause;
+- for a MUST NOT, the test tries the forbidden case.
+
+A test that passes on any exception, or that asserts only that a message
+arrived, proves no clause. When in doubt, leave the clause as a gap.
+
+A marked test for a known defect needs
+`@pytest.mark.xfail(strict=True, reason="<repo>#<issue>: ...")`.
+
+### The status file
+
+`spec_coverage/status.tsv` has one line for each clause that no test here proves:
+
+| Status | Meaning | Note |
+|---|---|---|
+| `gap` | no test proves it | optional: what is missing |
+| `untestable` | no test can observe it, for example a rule for authors | the reason |
+| `elsewhere` | a test in another repository proves it | `<owner>/<repo> <file>::<test>` |
+
+### What makes CI red
+
+| Job | Red when |
+|---|---|
+| `spec-coverage-lint` | a clause has no mark and no line; a clause has both; a mark or a line names an unknown id; the list differs from the specifications at the recorded commit |
+| `spec-coverage` | a marked test ran in no job, was skipped in every job, or failed |
+| `spec-drift` (nightly) | `architecture` dev has a changed clause; a test of an `elsewhere` line is gone |
+
+Each test job writes the outcome of its marked tests to a file, with
+`--clause-results` in `PYTEST_ADDOPTS`, and uploads it. `spec-coverage` joins
+the files of all jobs and shards. The `elsewhere` check finds the name of the
+test, but it cannot tell whether the CI of the other repository skips it.
+
+### Update the clause list
+
+```bash
+python spec_coverage/extract.py <clone of architecture> origin/dev
+python spec_coverage/gate.py
+```
+
+The gate then names each mark and each line with a changed clause. Read the new
+sentence, review the test, and put the new id in the mark or in the line.
 
 ---
 
@@ -16,7 +81,7 @@ is present — point `HIVEMIND_MICROPYTHON_CLIENT` at it, or CI's
 
 | Type | Value | Direction | Description | Status | Test file(s) |
 |---|---|---|---|---|---|
-| HANDSHAKE | `shake` | both | Password/RSA key exchange (v0-v2), Noise XXpsk2 (v3) | tested | `test_handshake.py`, `test_protocol_v3_noise.py` |
+| HANDSHAKE | `shake` | both | Noise handshake of protocol 3 (XXpsk2, KKpsk0) | tested | `test_handshake.py`, `test_protocol_v3_noise.py` |
 | HELLO | `hello` | both | Session sync after handshake | tested | `test_handshake.py` |
 | BUS | `bus` | both | OVOS bus message injection | tested | `test_bus.py`, `test_route_metadata.py`, the `test_e2e_*` suite |
 | SHARED_BUS | `shared_bus` | satellite→master | Passive bus monitoring | tested | `test_shared_bus.py` |
@@ -24,10 +89,10 @@ is present — point `HIVEMIND_MICROPYTHON_CLIENT` at it, or CI's
 | PROPAGATE | `propagate` | satellite→master→siblings+upstream | Fan-out + escalate combined | tested | `test_propagate.py` |
 | ESCALATE | `escalate` | satellite→masters-only | Forward up authority chain | tested | `test_escalate.py` |
 | INTERCOM | `intercom` | satellite→master→target-satellite | RSA-encrypted peer-to-peer routing | tested | `test_intercom.py` |
-| PING | `ping` | both | Network topology discovery | tested | `test_ping_pong.py` (50 tests), `test_ping_exactly_once.py` (11 tests) |
-| QUERY | `query` | upstream+response | Like ESCALATE but stops at first responder | tested | `test_query.py` (6 tests) |
-| CASCADE | `cascade` | both+response | Like PROPAGATE but expects responses from all | tested | `test_cascade.py` (8 tests) |
-| RENDEZVOUS | `rendezvous` | both | Store-and-forward mail for an offline peer; also the harness stand-in for an inert inner payload | tested | `test_rendezvous.py` | `test_unimplemented_types.py`, `test_propagate.py`, `test_escalate.py` |
+| PING | `ping` | both | Network topology discovery | tested | `test_ping_pong.py`, `test_ping_exactly_once.py` |
+| QUERY | `query` | upstream+response | Like ESCALATE but stops at first responder | tested | `test_query.py` |
+| CASCADE | `cascade` | both+response | Like PROPAGATE but expects responses from all | tested | `test_cascade.py` |
+| RENDEZVOUS | `rendezvous` | both | Store-and-forward mail for an offline peer; also the harness stand-in for an inert inner payload | tested | `test_rendezvous.py`, `test_unimplemented_types.py`, `test_propagate.py`, `test_escalate.py` |
 | BINARY | `bin` | satellite→master | Binary data container (7 subtypes) | tested | `test_binary.py`, `test_e2e_binary_skill.py`. **Gap:** the binarize (bitstring) encoding is not covered — see [FAQ](../FAQ.md) |
 
 ### RENDEZVOUS
@@ -64,10 +129,14 @@ QUERY and CASCADE are fully implemented with dedicated handlers and test suites.
 
 ---
 
-## Handshake Variants
+## Handshake
 
-| Variant | Status | Notes |
-|---|---|---|
+The in-process network completes the Noise handshake of protocol 3, with the PSK
+that comes from the access key and the password (`test_handshake.py`,
+`test_spec_crypto1.py`). `test_protocol_v3_noise.py` runs the same handshake
+against a real `hivemind-core` process.
+
+---|---|---|
 | Password-based PAKE | tested | Default mode. All tests use this |
 | RSA pubkey exchange | partial | `connect()` falls back to `start_handshake()` for no-password mode. Not exercised by a dedicated test |
 | Pre-shared key | not tested | Requires `crypto_key` set in identity. No dedicated test |
@@ -99,10 +168,10 @@ QUERY and CASCADE are fully implemented with dedicated handlers and test suites.
 | ESCALATE climbs 2 relays | tested | `test_routing.py::TestDeepChainEscalate` |
 | PROPAGATE crosses 1 relay | tested | `test_propagate.py::TestPropagateChain` |
 | PROPAGATE crosses 2 relays | tested | `test_routing.py::TestDeepChainPropagate` |
-| BROADCAST downstream through relay | not wired | Slave protocol's `handle_broadcast` does not forward to downstream relay masters. No test |
+| BROADCAST downstream through relay | tested | `test_spec_musts.py::TestBroadcastThroughRelay` |
 | QUERY through relay (no answer → escalate) | tested | `test_query.py::TestQueryEscalateOnTimeout::test_query_escalates_through_relay` |
 | CASCADE through relay | tested | `test_cascade.py::TestCascadeRelayForwarding::test_cascade_reaches_top_master` |
-| CASCADE select callback | tested | `test_cascade.py::TestCascadeSelectCallback` (2 tests) |
+| CASCADE select callback | tested | `test_cascade.py::TestCascadeSelectCallback` |
 | BUS upstream through relay | implicit | ESCALATE/PROPAGATE cover cross-boundary routing |
 
 ---
@@ -121,96 +190,95 @@ QUERY and CASCADE are fully implemented with dedicated handlers and test suites.
 
 ## All Test Modules
 
-Counts from `pytest tests --collect-only -q`.
-
 ### In-process protocol layer (CI job: `harness-tests`)
 
-| File | Tests | Purpose |
-|---|---|---|
-| `test_acl.py` | 5 | Skill/intent blacklist injection, allowed_types admission + deny code |
-| `test_all_topologies.py` | 27 | Cross-topology protocol validation |
-| `test_audio_transformers.py` | 8 | Audio pipeline transformer integration |
-| `test_binary.py` | 7 | All 7 binary payload types |
-| `test_broadcast.py` | 6 | Admin/non-admin broadcast, target_site_id |
-| `test_bus.py` | 9 | BUS inject, reply, allowed_types, multi-satellite |
-| `test_cascade.py` | 8 | CASCADE responses, star forwarding, relay, ACL, disambiguation |
-| `test_escalate.py` | 6 | Upstream-only routing, can_escalate ACL |
-| `test_handshake.py` | 12 | Handshake, session setup, multi-satellite |
-| `test_hivemind_bus_client_e2e.py` | 5 | Real hivemind-bus-client over a loopback websocket |
-| `test_intercom.py` | 4 | Peer-to-peer RSA-encrypted routing |
-| `test_ping_exactly_once.py` | 11 | PING delivered exactly once per node across relays |
-| `test_ping_pong.py` | 50 | PING network topology discovery |
-| `test_propagate.py` | 6 | Fan-out + escalate, can_propagate ACL |
-| `test_protocol_fixes.py` | 8 | Regression tests for bugs fixed in core/client |
-| `test_protocol_rules.py` | 14 | Protocol invariant validation |
-| `test_query.py` | 6 | QUERY local answer, escalate on timeout, relay chain, ACL |
-| `test_route_metadata.py` | 8 | Route/hop metadata carried on forwarded messages |
-| `test_routing.py` | 7 | Deep chain escalate/propagate, hop tracking |
-| `test_shared_bus.py` | 4 | Passive bus monitoring (share_bus flag) |
-| `test_unimplemented_types.py` | 4 | RENDEZVOUS / unknown-type stub safety |
-| `test_rendezvous.py` | 9 | RENDEZVOUS deposit/collect/ack, mailbox binding, at-least-once |
-| `test_voice_pe_protocol.py` | 18 | Voice PE protocol message handling |
-| `test_conformance_wave5.py` | 14 | TRANSPORT-1 §4, NODE-1 §5.5, WIRE-1 §4.1 and AUDIO-1 §2 |
-| `test_spec_agent1.py` | 9 | HIVEMIND-AGENT-1 agent-side contract |
-| `test_spec_audio1.py` | 16 | HIVEMIND-AUDIO-1 binary audio contract |
-| `test_spec_bridge1.py` | 6 | HIVEMIND-BRIDGE-1 source/destination/session fidelity |
-| `test_spec_bridge1_session_nat.py` | 5 | HIVEMIND-BRIDGE-1 §4 per-connection session NAT, multiplex isolation, contents-merge, admin exemption |
-| `test_spec_crypto1.py` | 26 | HIVEMIND-CRYPTO-1 handshake, AEAD and origin authentication |
-| `test_spec_msg1.py` | 26 | HIVEMIND-MSG-1 normative requirements |
-| `test_spec_musts.py` | 41 | Cross-spec MUSTs that had no other coverage |
-| `test_spec_node1.py` | 8 | HIVEMIND-NODE-1 routing, flooding and relay duties |
-| `test_spec_policy1.py` | 13 | HIVEMIND-POLICY-1 admission chain |
-| `test_spec_wire1.py` | 47 | HIVEMIND-WIRE-1 framing and the frozen type registry |
+| File | Purpose |
+|---|---|
+| `test_acl.py` | Skill/intent blacklist injection, allowed_types admission + deny code |
+| `test_all_topologies.py` | Cross-topology protocol validation |
+| `test_audio_transformers.py` | Audio pipeline transformer integration |
+| `test_binary.py` | All 7 binary payload types |
+| `test_broadcast.py` | Admin/non-admin broadcast, target_site_id |
+| `test_bus.py` | BUS inject, reply, allowed_types, multi-satellite |
+| `test_cascade.py` | CASCADE responses, star forwarding, relay, ACL, disambiguation |
+| `test_escalate.py` | Upstream-only routing, can_escalate ACL |
+| `test_handshake.py` | Handshake, session setup, multi-satellite |
+| `test_hivemind_bus_client_e2e.py` | Real hivemind-bus-client over a loopback websocket |
+| `test_intercom.py` | Peer-to-peer RSA-encrypted routing |
+| `test_ping_exactly_once.py` | PING delivered exactly once per node across relays |
+| `test_ping_pong.py` | PING network topology discovery |
+| `test_propagate.py` | Fan-out + escalate, can_propagate ACL |
+| `test_protocol_fixes.py` | Regression tests for bugs fixed in core/client |
+| `test_protocol_rules.py` | Protocol invariant validation |
+| `test_query.py` | QUERY local answer, escalate on timeout, relay chain, ACL |
+| `test_route_metadata.py` | Route/hop metadata carried on forwarded messages |
+| `test_routing.py` | Deep chain escalate/propagate, hop tracking |
+| `test_shared_bus.py` | Passive bus monitoring (share_bus flag) |
+| `test_unimplemented_types.py` | RENDEZVOUS / unknown-type stub safety |
+| `test_rendezvous.py` | RENDEZVOUS deposit/collect/ack, mailbox binding, at-least-once |
+| `test_voice_pe_protocol.py` | Voice PE protocol message handling |
+| `test_conformance_wave5.py` | TRANSPORT-1 §4, NODE-1 §5.5, WIRE-1 §4.1 and AUDIO-1 §2 |
+| `test_spec_agent1.py` | HIVEMIND-AGENT-1 agent-side contract |
+| `test_spec_audio1.py` | HIVEMIND-AUDIO-1 binary audio contract |
+| `test_spec_bridge1.py` | HIVEMIND-BRIDGE-1 source/destination/session fidelity |
+| `test_spec_bridge1_session_nat.py` | HIVEMIND-BRIDGE-1 §4 per-connection session NAT, multiplex isolation, contents-merge, admin exemption |
+| `test_spec_crypto1.py` | HIVEMIND-CRYPTO-1 handshake, AEAD and origin authentication |
+| `test_spec_msg1.py` | HIVEMIND-MSG-1 normative requirements |
+| `test_spec_musts.py` | Cross-spec MUSTs that had no other coverage |
+| `test_spec_node1.py` | HIVEMIND-NODE-1 routing, flooding and relay duties |
+| `test_spec_policy1.py` | HIVEMIND-POLICY-1 admission chain |
+| `test_spec_wire1.py` | HIVEMIND-WIRE-1 framing and the frozen type registry |
 
 ### Live OVOS skill execution (CI job: `ovos-e2e`)
 
-| File | Tests | Purpose |
-|---|---|---|
-| `test_e2e_acl_skills.py` | 8 | Downstream skill/intent blacklist ENFORCEMENT by OVOS |
-| `test_e2e_admin_broadcast.py` | 4 | Admin broadcast reaching live skills |
-| `test_e2e_ask_yesno_selection.py` | 10 | ask_yesno / ask_selection dialogs over HiveMind |
-| `test_e2e_binary_skill.py` | 5 | Binary payload delivered to a skill |
-| `test_e2e_converse.py` | 5 | Converse loop over HiveMind |
-| `test_e2e_converse_advanced.py` | 7 | Cancel, timeout and concurrent get_response |
-| `test_e2e_get_response.py` | 7 | get_response round-trips through a satellite |
-| `test_e2e_lang.py` | 5 | Per-session language routing |
-| `test_e2e_misc_skills.py` | 8 | IP/count skills and utterance edge cases |
-| `test_e2e_multi_satellite.py` | 3 | Two satellites, independent sessions |
-| `test_e2e_ocp.py` | 5 | OCP media pipeline over HiveMind |
-| `test_e2e_relay_acl.py` | 5 | Blacklists compounding through a relay chain |
-| `test_e2e_relay_skills.py` | 5 | Skill execution through 1 and 2 relays |
-| `test_e2e_scheduler.py` | 4 | schedule_event callbacks reaching the satellite |
-| `test_e2e_session.py` | 4 | Session identity end-to-end |
-| `test_e2e_shared_bus.py` | 4 | shared_bus monitoring with a live agent |
-| `test_e2e_skills.py` | 11 | Date-time / personal / naptime / fallback / spelling skills |
-| `test_e2e_stop.py` | 7 | Stop handling over HiveMind |
-| `test_e2e_volume_phal.py` | 13 | Volume skill against a mock PHAL on the satellite |
-| `test_helloworld_hivemind.py` | 15 | Full utterance→skill→speak round-trip |
-| `test_ovoscope_integration.py` | 9 | OvoscopeAgentProtocol with a real IntentService |
-| `test_protocol_v3_noise.py` | 10 | Protocol v3 Noise XXpsk2 against a REAL hivemind-core subprocess |
-| `test_solver_harness.py` | 5 | HiveMindSolver plugin harness |
-| `test_topology_plots.py` | 12 | Topology + discovery plot rendering |
+| File | Purpose |
+|---|---|
+| `test_e2e_acl_skills.py` | Downstream skill/intent blacklist ENFORCEMENT by OVOS |
+| `test_e2e_admin_broadcast.py` | Admin broadcast reaching live skills |
+| `test_e2e_ask_yesno_selection.py` | ask_yesno / ask_selection dialogs over HiveMind |
+| `test_e2e_binary_skill.py` | Binary payload delivered to a skill |
+| `test_e2e_converse.py` | Converse loop over HiveMind |
+| `test_e2e_converse_advanced.py` | Cancel, timeout and concurrent get_response |
+| `test_e2e_get_response.py` | get_response round-trips through a satellite |
+| `test_e2e_lang.py` | Per-session language routing |
+| `test_e2e_misc_skills.py` | IP/count skills and utterance edge cases |
+| `test_e2e_multi_satellite.py` | Two satellites, independent sessions |
+| `test_e2e_ocp.py` | OCP media pipeline over HiveMind |
+| `test_e2e_relay_acl.py` | Blacklists compounding through a relay chain |
+| `test_e2e_relay_skills.py` | Skill execution through 1 and 2 relays |
+| `test_e2e_scheduler.py` | schedule_event callbacks reaching the satellite |
+| `test_e2e_session.py` | Session identity end-to-end |
+| `test_e2e_shared_bus.py` | shared_bus monitoring with a live agent |
+| `test_e2e_skills.py` | Date-time / personal / naptime / fallback / spelling skills |
+| `test_e2e_stop.py` | Stop handling over HiveMind |
+| `test_e2e_volume_phal.py` | Volume skill against a mock PHAL on the satellite |
+| `test_helloworld_hivemind.py` | Full utterance→skill→speak round-trip |
+| `test_ovoscope_integration.py` | OvoscopeAgentProtocol with a real IntentService |
+| `test_protocol_v3_noise.py` | Protocol v3 Noise XXpsk2 against a REAL hivemind-core subprocess |
+| `test_solver_harness.py` | HiveMindSolver plugin harness |
+| `test_topology_plots.py` | Topology + discovery plot rendering |
 
 ### Other runtimes
 
-| File | Tests | CI job | Purpose |
-|---|---|---|---|
-| `test_js_e2e.py` | 3 | `js-e2e` | JavaScript client protocol compatibility (skips without `node`) |
-| `test_embedded_interop.py` | 37 | `embedded-tests` | Embedded ↔ standard client crypto interoperability |
-| `test_embedded_comprehensive.py` | 16 | `embedded-tests` | MicroPython crypto + binary protocol |
-| `test_embedded_clients.py` | 11 | `micropython-e2e` | Embedded client protocol against an in-process hub |
-| `test_micropython_e2e.py` | 4 | `micropython-e2e` | MicroPython client over a loopback websocket |
+| File | CI job | Purpose |
+|---|---|---|
+| `test_js_e2e.py` | `js-e2e` | JavaScript client protocol compatibility (skips without `node`) |
+| `test_embedded_interop.py` | `embedded-tests` | Embedded ↔ standard client crypto interoperability |
+| `test_embedded_comprehensive.py` | `embedded-tests` | MicroPython crypto + binary protocol |
+| `test_embedded_clients.py` | `micropython-e2e` | Embedded client protocol against an in-process server |
+| `test_micropython_e2e.py` | `micropython-e2e` | MicroPython client over a loopback websocket |
 
 The four embedded modules call `pytest.importorskip` on the MicroPython client
 package, so they skip cleanly when that checkout is absent.
 
 ### CI guard (directory `test/`)
 
-| File | Tests | Purpose |
-|---|---|---|
-| `test/test_e2e_sharding.py` | 1 | Asserts every `tests/test_e2e_*.py` appears in exactly one `ovos-e2e` shard |
+| File | Purpose |
+|---|---|
+| `test/test_e2e_sharding.py` | Asserts every `tests/test_e2e_*.py` appears in exactly one `ovos-e2e` shard |
+| `test/test_spec_coverage.py` | Asserts that the clause gate turns red for each way in which a clause loses its test |
 
-This module sits in `test/`, not `tests/`. Run it with `pytest test/`.
+These modules sit in `test/`, not `tests/`. The `spec-coverage-lint` job runs them with `pytest test/`.
 
 ---
 

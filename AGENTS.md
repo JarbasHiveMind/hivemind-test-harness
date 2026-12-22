@@ -23,16 +23,18 @@ execution, or sustained load.
 ## Layout / build / test
 
 - Package module: `hivemind_test_harness/` (currently near-empty; the tests
-  themselves are the deliverable). Tests live in `tests/`, plus one guard
-  test in `test/` (`test/test_e2e_sharding.py`, asserts every
-  `tests/test_e2e_*.py` module is covered by exactly one CI shard) — check
-  both before adding a new test directory.
+  themselves are the deliverable). Tests live in `tests/`. `test/` holds the
+  tests of the CI guards: `test/test_e2e_sharding.py` asserts that every
+  `tests/test_e2e_*.py` module is in exactly one CI shard, and
+  `test/test_spec_coverage.py` tests the clause gate. `spec_coverage/` holds
+  the clause list of the specifications, the `clause` marker and the gate.
 - Set up a throwaway environment inside your clone; never touch a shared venv:
   `python3 -m venv .venv && VIRTUAL_ENV=$PWD/.venv uv pip install -e ".[dev]" --prerelease=allow`
 - Run the suite in the foreground:
   `pytest tests/ -v --timeout=60 -m "not slow"` (standard run, excludes
   stress/large-topology tests) or `pytest tests/ -v --timeout=120` to include
-  them. `pytest test/` runs the sharding guard. Skill e2e
+  them. `pytest test/` runs the guards, and
+  `python spec_coverage/gate.py` checks the clause marks and prints the coverage. Skill e2e
   (`tests/test_e2e_*.py`) needs a live OVOS install — the `ovos` extra.
   `tests/test_load_admission.py -m slow -s` starts a real Tornado listener
   (see below); `tests/test_js_e2e.py` needs Node.js.
@@ -121,6 +123,14 @@ execution, or sustained load.
   the build if a new `tests/test_e2e_*.py` module is added without also
   wiring it into a CI shard — do not silence or delete this test to make a
   new e2e module pass locally; wire the shard instead.
+- **Clause coverage is enforced.** A test that proves a requirement of a
+  specification has `@pytest.mark.clause("<id>")`. Each clause without such a
+  test has a line in `spec_coverage/status.tsv`. When you add a mark, remove the
+  line. A marked test that no CI job runs turns the `spec-coverage` job red, so
+  never mark a `slow` test. A false "covered" is worse than a gap:
+  [docs/02-protocol-coverage.md](docs/02-protocol-coverage.md) says when a mark
+  is right. Never edit `spec_coverage/clauses.tsv` by hand: `extract.py` writes
+  it.
 - **Load-test numbers are host-relative.** `test_load_admission.py` prints a
   latency distribution rather than asserting a threshold; absolute numbers
   are not portable across machines, and the reconnect-wave scenario reads

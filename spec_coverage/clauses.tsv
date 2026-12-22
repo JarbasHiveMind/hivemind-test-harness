@@ -1,0 +1,339 @@
+# JarbasHiveMind/architecture b301227da8715024a898fe5deedd3ae9dfaa4b8b
+# Written by extract.py. Do not edit.
+id	level	text
+AGENT-1/2/fa3c	MUST	A backend **MUST** support bus mode.
+AGENT-1/2/f993	MUST	A backend MAY support query mode; one that does not **MUST** decline (§5) so the server can escalate.
+AGENT-1/3.0/d667	MUST	The backend **MUST** expose a call that returns a Layer-1 bus connection for a given peer, of the form get_bus(client).
+AGENT-1/3.0/ae4a	MUST	A backend declines (§5) in one of two ways, and a server **MUST** accept both:
+AGENT-1/3.0/96e5	MUST NOT	A server **MUST NOT** read a None in a later position as a decline, because the stream has already begun.
+AGENT-1/3.1/9ab8.1	MUST	In that case the server **MUST** return an explicit error response to the originating peer, and MUST NOT drop the message silently.
+AGENT-1/3.1/9ab8.2	MUST NOT	In that case the server MUST return an explicit error response to the originating peer, and **MUST NOT** drop the message silently.
+AGENT-1/3.2/488d	MUST	The server **MUST** deliver a response only to the peer or peers named in the response's Layer-1 destination.
+AGENT-1/3.2/f61d	MUST NOT	A peer **MUST NOT** receive a response generated for a different peer.
+AGENT-1/3.2/e1f0	MUST	The server wraps each delivered response as a BUS message (HIVEMIND-MSG-1) addressed to the target peer, and **MUST** overwrite its source with the generic node identity per HIVEMIND-BRIDGE-1 §3.3.
+AGENT-1/3.2/0c5d	MUST	A backend that handles concurrent peers **MUST** stamp each response's destination with the peer it is for; a backend that fails to do so breaks isolation and is non-conformant.
+AGENT-1/3.2/42be	MUST NOT	A server **MUST NOT** select the recipient of a response by any other identity.
+AGENT-1/3.2/f962	SHOULD	The loss is logged. When the server determines that a response is addressed to a peer and the destination resolves to no connected peer, it **SHOULD** log the undelivered response at WARNING, naming the destination it could not resolve and the session when the response carries one.
+AGENT-1/3.2/cbd2	SHOULD NOT	It is not an undelivered response and **SHOULD NOT** be logged as one.
+AGENT-1/4.1/f440	MUST	The server **MUST** relay each chunk toward the originator as it is produced — not buffered to the end — preserving per-originator order (HIVEMIND-NODE-1 §5, HIVEMIND-BRIDGE-1 §6).
+AGENT-1/4.1/d623	MUST	Each relayed chunk **MUST** carry the query's identifier so the originator can correlate chunks of concurrent queries.
+AGENT-1/4.2/add1	MUST	When the backend has produced its last chunk, the server **MUST** send a completion control message — a BUS message of type hive.query.complete — toward the originator.
+AGENT-1/4.2/4a2d.1	MUST	A receiver **MUST** treat hive.query.complete as the definitive end of that query's answer and MUST NOT expect further chunks for it.
+AGENT-1/4.2/4a2d.2	MUST NOT	A receiver MUST treat hive.query.complete as the definitive end of that query's answer and **MUST NOT** expect further chunks for it.
+AGENT-1/4.2/53b9	MUST NOT	A server **MUST NOT** send hive.query.complete for a query the backend declined (§5); completion marks a finished *answer*, not a finished *attempt*.
+AGENT-1/4.3/88f5.1	MUST	A gatherer **MUST** key collected responses by query identifier and responder, and MUST NOT let the state for never-completed CASCADE gatherings accumulate without limit.
+AGENT-1/4.3/88f5.2	MUST NOT	A gatherer MUST key collected responses by query identifier and responder, and **MUST NOT** let the state for never-completed CASCADE gatherings accumulate without limit.
+AGENT-1/5/b7cd	MUST	A backend that cannot answer a QUERY/CASCADE — because it has no natural-language capability, or because it produced no chunk for this utterance — **MUST** signal a decline rather than emit an empty answer.
+AGENT-1/5/3aa8	MUST NOT	the server **MUST NOT** send a hive.query.complete for that query (§4.2);
+AGENT-1/5/1a0d	SHOULD	the server **SHOULD** escalate the query further upstream (HIVEMIND-NODE-1 §5) so another node may answer;
+AGENT-1/5/56c1	MUST	Only at the top of the chain — a declining node with no upstream to escalate to — **MUST** the originator receive an explicit error response, a BUS message of type hive.query.timeout carrying the query identifier (query_id) and error: "no_answer";
+AGENT-1/5/fa58	MUST	the originator **MUST** be able to distinguish "answered with empty content" (a completed stream of zero chunks followed by hive.query.complete) from "declined" (no completion, escalation instead).
+AGENT-1/5/eacd	MUST	Because intermediate declines are silent, the originator carries its own liveness bound: an originator that has received neither a further chunk, a hive.query.complete, nor a hive.query.timeout within a deployment-configured interval **MUST** treat the query as failed and MAY re-issue it (HIVEMIND-NODE-1 §5).
+AUDIO-1/1/54a9	MUST	A server that does not service audio payloads **MUST** ignore or reject them, and everything in this specification then applies to it vacuously.
+AUDIO-1/2/0019.1	MUST	A sender MAY override sample rate and sample width via metadata (§5); a receiver **MUST** honour the metadata values when present and MUST fall back to the defaults above when they are absent.
+AUDIO-1/2/0019.2	MUST	A sender MAY override sample rate and sample width via metadata (§5); a receiver MUST honour the metadata values when present and **MUST** fall back to the defaults above when they are absent.
+AUDIO-1/2/31e5	MUST	A receiver that cannot process the stated format **MUST** reject the payload rather than misinterpret the bytes — there is no in-band format negotiation in a raw stream.
+AUDIO-1/3/6829	MUST	If transcription yields nothing, the server **MUST** signal an unsuccessful recognition to the peer rather than injecting an empty utterance.
+AUDIO-1/4/6528	MUST	It **MUST** be accompanied by metadata (§5) giving at least the spoken text and its language, so the receiver can log, caption, or de-duplicate playback.
+AUDIO-1/5/881f	MUST	A receiver **MUST** apply metadata where present and the §2 defaults where an audio parameter is absent.
+AUDIO-1/5/0fc2.1	MUST	A sender **MUST** include the fields its tag requires for the receiver to act — an STT payload without lang falls back to a deployment default, but a FILE without file_name cannot be stored meaningfully and SHOULD NOT be sent.
+AUDIO-1/5/0fc2.2	SHOULD NOT	A sender MUST include the fields its tag requires for the receiver to act — an STT payload without lang falls back to a deployment default, but a FILE without file_name cannot be stored meaningfully and **SHOULD NOT** be sent.
+BRIDGE-1/0/7213	MUST	OVOS-BRIDGE-1 (Bus Bridge and Opaque Relay), version 2 — the Layer-1 contract a bridge **MUST** satisfy;
+BRIDGE-1/2/a3f6	MUST	A server **MUST** treat the Layer-1 payload of a BUS message (HIVEMIND-MSG-1 §4) as opaque except for the boundary operations this specification authorizes (§3–§5).
+BRIDGE-1/3.1/7a97	MUST	On injecting a peer's message into the Layer-1 bus, the server **MUST** overwrite both the source and the peer context keys with the peer identity it minted for that connection, per OVOS-BRIDGE-1 §3.1.
+BRIDGE-1/3.1/de3a	MUST NOT	It **MUST NOT** carry a value the peer wrote in either key.
+BRIDGE-1/3.1/467f	MUST	When the server fronts multiple peers, their minted identities **MUST** be distinct, so each remote peer appears as a first-class, addressable Layer-1 entity.
+BRIDGE-1/3.2/9155.1	MUST	Inbound, the server **MUST** set the destination of the message it injects, and MUST NOT honour a value the peer sent.
+BRIDGE-1/3.2/9155.2	MUST NOT	Inbound, the server MUST set the destination of the message it injects, and **MUST NOT** honour a value the peer sent.
+BRIDGE-1/3.2/899c.1	MUST	When the server can not name that agent, it **MUST** set a generic label of its own choosing, and that label MUST NOT name a peer and MUST NOT name a node.
+BRIDGE-1/3.2/899c.2	MUST NOT	When the server can not name that agent, it MUST set a generic label of its own choosing, and that label **MUST NOT** name a peer and MUST NOT name a node.
+BRIDGE-1/3.2/899c.3	MUST NOT	When the server can not name that agent, it MUST set a generic label of its own choosing, and that label MUST NOT name a peer and **MUST NOT** name a node.
+BRIDGE-1/3.2/cadc	MUST	Outbound, the server **MUST** observe Layer-1 messages whose destination names one of its active peers and relay them back to that peer, per OVOS-BRIDGE-1 §3.2.
+BRIDGE-1/3.3/e389.1	MUST	The server **MUST** overwrite the source of every outbound Layer-1 message with a single generic node identity, as permitted by OVOS-BRIDGE-1 §3.2, and MUST NOT pass the name of a Layer-1 component out to a peer.
+BRIDGE-1/3.3/e389.2	MUST NOT	The server MUST overwrite the source of every outbound Layer-1 message with a single generic node identity, as permitted by OVOS-BRIDGE-1 §3.2, and **MUST NOT** pass the name of a Layer-1 component out to a peer.
+BRIDGE-1/3.4/08c9	MUST	The server **MUST** read the Layer-1 context key target_site_id on an outbound message.
+BRIDGE-1/3.4/d8ad	MUST	When the key is set and is not empty, the server **MUST** deliver the message by the routed form of HIVEMIND-MSG-1 §5: wrap the Layer-1 message in a BROADCAST, a PROPAGATE, or an ESCALATE, copy the value onto the target_site_id of that envelope, and send it under the rules of the outer type.
+BRIDGE-1/3.4/45c9	MUST NOT	The server **MUST NOT** select the peers of a direct BUS frame by comparing the key to the site identifier each connection declared at HELLO.
+BRIDGE-1/3.4/571f	MUST	The server **MUST** apply §3.2 to destination and this section to target_site_id, and a message that carries both is delivered by both paths.
+BRIDGE-1/3.4/d05f	MUST NOT	A server **MUST NOT** read it as permission to reach a peer that its admission chain (HIVEMIND-POLICY-1) does not permit.
+BRIDGE-1/3.4/f0a8	SHOULD	It **SHOULD** log that the message was not delivered, with the destination value it read.
+BRIDGE-1/4/ed34	MUST	The bridge **MUST** respect that authority over the session's contents, and it lets the peer name its own session, under the isolation rules below.
+BRIDGE-1/4/1e3f	MUST	Inbound, before a payload is placed on the Layer-1 bus, the server **MUST** stamp the Layer-1 session id for the name the payload declared, derived as above.
+BRIDGE-1/4/4b28	MUST	Outbound, the server **MUST** translate the Layer-1 session id back to the name the client used before returning the message, so the client remains the authority on its own session and sees a stable, consistent id across turns.
+BRIDGE-1/4/c7bf.1	MUST	The session contents — every other field the peer sends — are bridged in relaying mode (OVOS-BRIDGE-1 §3.4.1): the server **MUST** overlay the fields a message declares onto the session the peer established at HELLO (the connection's baseline) and MUST preserve them intact, in the OVOS-SESSION-1 wire shape (§4.1 of that spec), where a field may be omitted but is never null.
+BRIDGE-1/4/c7bf.2	MUST	The session contents — every other field the peer sends — are bridged in relaying mode (OVOS-BRIDGE-1 §3.4.1): the server MUST overlay the fields a message declares onto the session the peer established at HELLO (the connection's baseline) and **MUST** preserve them intact, in the OVOS-SESSION-1 wire shape (§4.1 of that spec), where a field may be omitted but is never null.
+BRIDGE-1/4/3f0b.1	MUST	When a message omits a field, the server **MUST** keep the baseline value and MUST NOT substitute an orchestrator-side default in its place.
+BRIDGE-1/4/3f0b.2	MUST NOT	When a message omits a field, the server MUST keep the baseline value and **MUST NOT** substitute an orchestrator-side default in its place.
+BRIDGE-1/4/4ac6	MUST	Isolation is the server's job, not the naming. The server **MUST** guarantee that no two live connections resolve to the same Layer-1 session identity, whatever ids their peers chose.
+BRIDGE-1/4/4874	MUST NOT	A server **MUST NOT** silently drop or reshape session fields it does not understand.
+BRIDGE-1/4.1/3f87	MUST	A server that does not translate at all — one that stamps every peer's chosen name onto Layer-1 unchanged — has no such exemption to grant selectively, and **MUST** instead deny an unauthorized remote peer the reserved id, since without translation that name would collide with the orchestrator's own device-local session (the denial flows through HIVEMIND-POLICY-1 §6).
+BRIDGE-1/4.2/3057.1	MUST	The server **MUST** keep its own value for a node-owned field, and MUST NOT adopt a value a peer declared for it.
+BRIDGE-1/4.2/3057.2	MUST NOT	The server MUST keep its own value for a node-owned field, and **MUST NOT** adopt a value a peer declared for it.
+BRIDGE-1/4.2/5a17.1	MUST	The server **MUST** carry the declared value to Layer 1 unchanged, and MUST NOT put an orchestrator-side default in its place. §4 states the rule for three of them: "A remote peer's location, language and units are the peer's to declare".
+BRIDGE-1/4.2/5a17.2	MUST NOT	The server MUST carry the declared value to Layer 1 unchanged, and **MUST NOT** put an orchestrator-side default in its place. §4 states the rule for three of them: "A remote peer's location, language and units are the peer's to declare".
+BRIDGE-1/4.2/0a1f	MUST	A specification that claims a new field the node owns **MUST** add it to the list above.
+BRIDGE-1/4.2/88c4	MUST	On an admitted message, the server **MUST** deny the message through the admission chain of HIVEMIND-POLICY-1, with the registered code session_field_forbidden, and the denial names the field in its data (HIVEMIND-POLICY-1 §6).
+BRIDGE-1/4.2/8bd6.1	MUST NOT	The server **MUST NOT** take a node-owned field from a HELLO into the connection's baseline, and MUST report the refusal to the peer in the wire shape of HIVEMIND-POLICY-1 §6, with denied_type set to the HELLO wire string and the same code.
+BRIDGE-1/4.2/8bd6.2	MUST	The server MUST NOT take a node-owned field from a HELLO into the connection's baseline, and **MUST** report the refusal to the peer in the wire shape of HIVEMIND-POLICY-1 §6, with denied_type set to the HELLO wire string and the same code.
+BRIDGE-1/4.2/b1a8	MUST NOT	The server **MUST NOT** remove the field and admit the message, or take the rest of the HELLO and drop the field in silence.
+BRIDGE-1/4.3/e49b	MUST	The server **MUST** treat it as a preference and never as an instruction, exactly as OVOS-PIPELINE-1 §5.5 treats a requested pipeline_id.
+BRIDGE-1/4.3/e67e.1	MUST	The server **MUST** run the requested persona when that identity is in the loaded set, and MUST NOT run one that is not.
+BRIDGE-1/4.3/e67e.2	MUST NOT	The server MUST run the requested persona when that identity is in the loaded set, and **MUST NOT** run one that is not.
+BRIDGE-1/4.3/e2da	MUST NOT	A requested identity outside the loaded set **MUST NOT** abort the message.
+BRIDGE-1/4.3/7204	MUST	When the requested identity is not loaded, the server **MUST** resolve the session to its own value:
+BRIDGE-1/4.3/218b	MUST	The server **MUST** report the substitution to the peer, in the wire shape of HIVEMIND-POLICY-1 §6, with the connection kept open, as §4.2 already requires for a field it will not take.
+BRIDGE-1/4.3/5de5	MUST	The code of that report is persona_id_substituted (HIVEMIND-POLICY-1 §6), and data **MUST** name the requested identity and the resolved one, or state that the session resolved to no-persona mode.
+BRIDGE-1/4.3/91e3	MUST NOT	The server **MUST NOT** carry the unloaded identity onward in the session.
+BRIDGE-1/5/bd72	MUST	When an admission policy returns a mutation that restricts what the Layer-1 backend may do for this peer — for example injecting a set of blacklisted skills, intents, or pipelines — the server **MUST** apply it to the session object at the bridge boundary, before the message is placed on the Layer-1 bus, so that the orchestrator's pipeline honours the restriction natively.
+BRIDGE-1/5/085d	MUST NOT	It is the Layer-2 gate, evaluated before the message ever reaches Layer-1, and **MUST NOT** be written into the session object.
+BRIDGE-1/6/6370	SHOULD	OVOS-BRIDGE-1 §5 recommends (a **SHOULD** at Layer 1) that a bridge preserve temporal order.
+BRIDGE-1/6/f78c	MUST	This specification tightens that recommendation: the server **MUST** preserve the temporal order of messages for any given session or peer:
+BRIDGE-1/6/d20c	MUST	successive messages from one peer **MUST** reach the Layer-1 bus in the order received;
+BRIDGE-1/6/490b	MUST	Layer-1 responses bound for one peer **MUST** be delivered in the order emitted.
+BRIDGE-1/6/9f3f	MUST	To make the outbound half observable, the server **MUST** serialize outbound delivery per peer through a single ordered queue.
+CRYPTO-1/2/a52e.1	MUST	A node **MUST** keep its private keys secret and MUST NOT transmit them.
+CRYPTO-1/2/a52e.2	MUST NOT	A node MUST keep its private keys secret and **MUST NOT** transmit them.
+CRYPTO-1/2/87b0	SHOULD	A node **SHOULD** persist its identity — its identifier and both key pairs — across restarts, so peers can recognize it and so a pinned static key (§3.5) still matches on reconnection.
+CRYPTO-1/2/d5fc.1	MUST	Each application **MUST** hold an identity of its own: two applications on one host under one user account are two nodes, and they MUST NOT present the same identifier or the same static key pair, because pinning (§3.5) and the PSK cache key on the identity presented and cannot tell them apart.
+CRYPTO-1/2/d5fc.2	MUST NOT	Each application MUST hold an identity of its own: two applications on one host under one user account are two nodes, and they **MUST NOT** present the same identifier or the same static key pair, because pinning (§3.5) and the PSK cache key on the identity presented and cannot tell them apart.
+CRYPTO-1/2/ed7b.1	MUST	An implementation that stores identities for its caller **MUST** locate them per application by default, keyed on a name the application supplies, and MUST NOT default to a location shared by every application of the same user.
+CRYPTO-1/2/ed7b.2	MUST NOT	An implementation that stores identities for its caller MUST locate them per application by default, keyed on a name the application supplies, and **MUST NOT** default to a location shared by every application of the same user.
+CRYPTO-1/3/b133	MUST	A server **MUST** reject a peer that cannot complete the Noise handshake — for example one that offers no password, from which the PSK is derived (§3.4) — rather than fall back to any unencrypted or legacy exchange.
+CRYPTO-1/3/8479	MUST	A node **MUST** complete the handshake before exchanging any application message.
+CRYPTO-1/3.1/5ecf	MUST	Noise_<pattern>_25519_ChaChaPoly_SHA256: **MUST** (mandatory to implement)
+CRYPTO-1/3.1/5eb1	MUST	Every conformant implementation **MUST** implement X25519 + ChaCha20-Poly1305 + SHA-256; AES-256-GCM MAY be offered as an alternative cipher and is used only when both peers support it.
+CRYPTO-1/3.2/1b07	MUST	Noise_XXpsk2 — the general case and the default: every implementation **MUST** support it.
+CRYPTO-1/3.2/84df	SHOULD	On completion each peer **SHOULD** pin the other's static key (§3.5).
+CRYPTO-1/3.2/f98c	SHOULD	Implementations **SHOULD** support it.
+CRYPTO-1/3.2/4582	SHOULD	Reconnection default. After a node completes its first XXpsk2 handshake with a server and pins the server's static key (§3.5), the node **SHOULD** select KKpsk0 with the pinned keys on every later connection to that server.
+CRYPTO-1/3.2/2e4b.1	SHOULD	A server **SHOULD** advertise KKpsk0 in step 2 (§3.3) to a node whose static key it has pinned, and MUST NOT advertise it to a node whose static key it has not pinned.
+CRYPTO-1/3.2/2e4b.2	MUST NOT	A server SHOULD advertise KKpsk0 in step 2 (§3.3) to a node whose static key it has pinned, and **MUST NOT** advertise it to a node whose static key it has not pinned.
+CRYPTO-1/3.2/f0e0	MUST	That attempt **MUST** enforce the pinned server key (§3.5).
+CRYPTO-1/3.2/7d28	MUST NOT	A failed KKpsk0 attempt **MUST NOT** remove a pin.
+CRYPTO-1/3.2/47f9	MUST	A peer whose XXpsk2 handshake completes against a static key that contradicts a pinned key for that peer identity **MUST** abort the handshake and reject the connection (§3.5).
+CRYPTO-1/3.3/fa4d	MUST NOT	A node **MUST NOT** present a session, report itself connected, or send any message other than step 7 until it decrypts the server's step-8 HELLO under its receive CipherState.
+CRYPTO-1/3.3/0bb8.1	MUST	A node **MUST** treat the close of the connection before step 8, and the expiry of a bounded wait for step 8, as a failed handshake, and MUST report the failure where it would have reported the session.
+CRYPTO-1/3.3/0bb8.2	MUST	A node MUST treat the close of the connection before step 8, and the expiry of a bounded wait for step 8, as a failed handshake, and **MUST** report the failure where it would have reported the session.
+CRYPTO-1/3.3/bea1	MUST	On a binding with no server push (HIVEMIND-TRANSPORT-1 §4) the node cannot tell a server that has not sent step 8 from a poll that found an empty queue, so the bound on such a binding **MUST** be counted in poll attempts, never in elapsed time.
+CRYPTO-1/3.3/33dd.1	MUST NOT	Step 8 is a confirmation, never an introduction. A node **MUST NOT** take identity from a HELLO it receives after Split(): it MUST keep the server public key, peer identifier and node identifier it learned at step 1, and MUST abort the connection when step 8 contradicts them.
+CRYPTO-1/3.3/33dd.2	MUST	Step 8 is a confirmation, never an introduction. A node MUST NOT take identity from a HELLO it receives after Split(): it **MUST** keep the server public key, peer identifier and node identifier it learned at step 1, and MUST abort the connection when step 8 contradicts them.
+CRYPTO-1/3.3/33dd.3	MUST	Step 8 is a confirmation, never an introduction. A node MUST NOT take identity from a HELLO it receives after Split(): it MUST keep the server public key, peer identifier and node identifier it learned at step 1, and **MUST** abort the connection when step 8 contradicts them.
+CRYPTO-1/3.3/213b	MUST	The server **MUST** send step 8 on every completed handshake, under both patterns.
+CRYPTO-1/3.3/f132	MUST	Prologue (downgrade protection). Both peers **MUST** initialize the Noise handshake with a prologue consisting of, in order: the envelope payload of the server's cleartext HELLO (step 1), the envelope payload of its cleartext parameter HANDSHAKE (step 2), and the node's selected Noise protocol name (step 3) as a UTF-8 string.
+CRYPTO-1/3.3/2fb9	MUST	Any tampering with the negotiation — stripping a suite, lowering a version bound, editing a list, rewriting the selection — therefore changes the prologue or the transcript on exactly one side, and the handshake **MUST** abort with an authentication failure.
+CRYPTO-1/3.4/1a78	MUST	The PSK **MUST** be 32 bytes.
+CRYPTO-1/3.4/693a	MUST	Both peers **MUST** derive the PSK identically; the parameters in use are advertised in the server's step-2 parameters and thus prologue-bound.
+CRYPTO-1/3.4/e7cc	MUST NOT	A constrained node **MUST NOT** be assumed to derive the PSK on-device.
+CRYPTO-1/3.4/b8ca	MUST	A password **MUST** have enough entropy to resist offline guessing at the argon2id cost of this section.
+CRYPTO-1/3.4/5dcb	MUST	A generated password **MUST** have at least 64 bits of entropy.
+CRYPTO-1/3.4/7188	MUST	A server **MUST** rate-limit failed handshakes per access key and per source IP address.
+CRYPTO-1/3.4/c5e7	MUST	When a limit applies, the server **MUST** refuse the handshake before it sends message 2.
+CRYPTO-1/3.5/3b67	MUST	Every post-handshake message **MUST** be sent as a Noise transport message under the appropriate direction's CipherState.
+CRYPTO-1/3.5/7cd0.1	MUST	A receiver **MUST** reject (and MUST NOT retry under any other nonce) any transport message that fails to decrypt at the current receive counter.
+CRYPTO-1/3.5/7cd0.2	MUST NOT	A receiver MUST reject (and **MUST NOT** retry under any other nonce) any transport message that fails to decrypt at the current receive counter.
+CRYPTO-1/3.5/cda1.1	MUST NOT	A sender **MUST NOT** let a CipherState nonce reach the Noise reserved maximum (2⁶⁴ − 1); before exhaustion it MUST either invoke the Noise Rekey() function (both peers rekeying the direction in lockstep) or close and re-establish the connection.
+CRYPTO-1/3.5/cda1.2	MUST	A sender MUST NOT let a CipherState nonce reach the Noise reserved maximum (2⁶⁴ − 1); before exhaustion it **MUST** either invoke the Noise Rekey() function (both peers rekeying the direction in lockstep) or close and re-establish the connection.
+CRYPTO-1/3.5/24ac.1	MUST	Because nonces are strictly sequential, a sender **MUST** place all segments of one message on the wire contiguously and in order for that direction — it MUST NOT interleave the segments of two messages — and a receiver reassembles in nonce order.
+CRYPTO-1/3.5/24ac.2	MUST NOT	Because nonces are strictly sequential, a sender MUST place all segments of one message on the wire contiguously and in order for that direction — it **MUST NOT** interleave the segments of two messages — and a receiver reassembles in nonce order.
+CRYPTO-1/3.5/ee37.1	MUST	Before Split(), a peer **MUST** accept only HELLO and HANDSHAKE messages; after Split(), a peer MUST reject any message that is not a valid Noise transport message.
+CRYPTO-1/3.5/ee37.2	MUST	Before Split(), a peer MUST accept only HELLO and HANDSHAKE messages; after Split(), a peer **MUST** reject any message that is not a valid Noise transport message.
+CRYPTO-1/3.5/21a2	MUST	The AEAD tag provides integrity: a receiver **MUST** reject any message whose authentication tag does not verify.
+CRYPTO-1/3.5/6c9d	SHOULD	Key pinning (TOFU-then-pin). On the first completed XXpsk2 handshake with a peer, each side **SHOULD** persist the peer's static public key against the peer's identity.
+CRYPTO-1/3.5/63db	MUST	On every subsequent handshake with that identity, the presented static key **MUST** match the pinned key; a mismatch is a fatal authentication failure.
+CRYPTO-1/3.5/803f	MUST NOT	A node **MUST NOT** reset a pin by itself, on a failed handshake or for any other reason.
+CRYPTO-1/4/4d60	MUST	An INTERCOM payload **MUST** be signed by the originating peer and encrypted to the target peer's public key (§2), so that only the named target can decrypt it.
+CRYPTO-1/4/7384.1	MUST	The target peer **MUST** verify the origin signature against a pinned public key for the originator, and MUST reject a message whose signature does not verify.
+CRYPTO-1/4/7384.2	MUST	The target peer MUST verify the origin signature against a pinned public key for the originator, and **MUST** reject a message whose signature does not verify.
+CRYPTO-1/4/42d1.1	MUST	A target that holds no pinned key for the originator, or receives a message carrying no signature, cannot authenticate the origin and **MUST** reject the message — it MUST NOT decrypt or dispatch it as unauthenticated traffic.
+CRYPTO-1/4/42d1.2	MUST NOT	A target that holds no pinned key for the originator, or receives a message carrying no signature, cannot authenticate the origin and MUST reject the message — it **MUST NOT** decrypt or dispatch it as unauthenticated traffic.
+CRYPTO-1/4/e64c	MUST NOT	The trust anchor is established by trust on first use: a peer's public key, as presented in its HELLO (HIVEMIND-MSG-1 §3), is pinned the first time it is seen for a given access credential, and a later HELLO **MUST NOT** move an existing pin.
+CRYPTO-1/4/a82c	MUST	Implementations **MUST** document that the first presenter of a credential therefore owns its pin — a HELLO asserts a key, it does not prove possession of the matching private key — so a leaked credential is a pin-seizure risk until an out-of-band anchor is available.
+CRYPTO-1/4/6c07	MUST	Every form an INTERCOM payload may take **MUST** be authenticated the same way.
+CRYPTO-1/4/9694	MUST	Where an implementation also accepts an INTERCOM whose payload is a plaintext or already-decoded envelope rather than a signed ciphertext, those forms carry no origin proof at all and a node **MUST** refuse them.
+CRYPTO-1/4/c137.1	MUST	A node forwarding an INTERCOM message **MUST** treat the payload as opaque: it routes by the envelope metadata (HIVEMIND-MSG-1 §5) and MUST NOT attempt to decrypt or rewrite the payload.
+CRYPTO-1/4/c137.2	MUST NOT	A node forwarding an INTERCOM message MUST treat the payload as opaque: it routes by the envelope metadata (HIVEMIND-MSG-1 §5) and **MUST NOT** attempt to decrypt or rewrite the payload.
+CRYPTO-1/4/ce10	MUST	A rejected INTERCOM **MUST** be dropped, not relayed onward (HIVEMIND-MSG-1 §5).
+DISCOVERY-1/2/2163	MUST	A satellite **MUST** support at least one discovery method and MAY support several.
+DISCOVERY-1/2.1/b7b8	SHOULD	A server **SHOULD** advertise itself over multicast DNS, and a satellite listens for that advertisement. mDNS is the default discovery method: a server enables it by default.
+DISCOVERY-1/3/9c10	MUST	It **MUST** carry enough to reach the server — at minimum a network address — and MAY carry a human-meaningful server identifier to help a user choose among several.
+DISCOVERY-1/3/a8a5	MUST NOT	An announcement **MUST NOT** be relied upon to carry secrets: it is usually unauthenticated and, for mDNS and SSDP, broadcast in the clear.
+DISCOVERY-1/3/75c7	MUST NOT	A satellite **MUST NOT** treat any field of an announcement as proof of the server's identity.
+DISCOVERY-1/3/e7eb.1	SHOULD	A deployment **SHOULD** confine pairing to a physical space it controls, and SHOULD rotate the pairing password after enrollment.
+DISCOVERY-1/3/e7eb.2	SHOULD	A deployment SHOULD confine pairing to a physical space it controls, and **SHOULD** rotate the pairing password after enrollment.
+DISCOVERY-1/4/a244	MUST	A satellite **MUST** authenticate every discovered server before it exchanges any application message with it.
+DISCOVERY-1/4/a943	SHOULD	A satellite **SHOULD** verify the server's public key out of band when the deployment's threat model warrants it, regardless of how the server was discovered.
+DISCOVERY-1/4/fc71	MUST NOT	Physical-proximity discovery (GGWave) MAY be used as a convenience to bootstrap pairing, but **MUST NOT** replace the cryptographic handshake.
+MSG-1/2/0d32.1	MUST	A receiver **MUST** treat a message whose msg_type is not in the registry as unroutable and MUST NOT attempt to interpret its payload.
+MSG-1/2/0d32.2	MUST NOT	A receiver MUST treat a message whose msg_type is not in the registry as unroutable and **MUST NOT** attempt to interpret its payload.
+MSG-1/3/5bfa.1	MUST	The strings below are normative: a sender **MUST** emit exactly the listed string and a receiver MUST match it exactly.
+MSG-1/3/5bfa.2	MUST	The strings below are normative: a sender MUST emit exactly the listed string and a receiver **MUST** match it exactly.
+MSG-1/3/a1f3	MUST NOT	A node **MUST NOT** silently re-purpose a registry type for a different routing intent.
+MSG-1/3/4c73.1	MUST	A node **MUST** forward or ignore a payload it does not understand, and it MUST NOT stop its own handler over it.
+MSG-1/3/4c73.2	MUST NOT	A node MUST forward or ignore a payload it does not understand, and it **MUST NOT** stop its own handler over it.
+MSG-1/3/a3fc.1	MUST	After Split() (HIVEMIND-CRYPTO-1 §3.5), a node **MUST** drop a message it cannot read as a HiveMessage — an authenticated, fully reassembled message that does not decode to an envelope (§2, HIVEMIND-WIRE-1 §3–§4), or whose msg_type is not in the registry — and MUST keep the connection open.
+MSG-1/3/a3fc.2	MUST	After Split() (HIVEMIND-CRYPTO-1 §3.5), a node MUST drop a message it cannot read as a HiveMessage — an authenticated, fully reassembled message that does not decode to an envelope (§2, HIVEMIND-WIRE-1 §3–§4), or whose msg_type is not in the registry — and **MUST** keep the connection open.
+MSG-1/4/2c49	MUST	A node that admits the outer message **MUST** preserve the inner envelope unchanged while routing.
+MSG-1/4/e627.1	MUST	A forwarding node **MUST** treat the object as opaque: it routes by the envelope metadata (§5) and MUST NOT decrypt, read into, or rewrite it.
+MSG-1/4/e627.2	MUST NOT	A forwarding node MUST treat the object as opaque: it routes by the envelope metadata (§5) and **MUST NOT** decrypt, read into, or rewrite it.
+MSG-1/4/1c07	MUST NOT	A peer compares mailbox_node to tell whether a depositor and a collector reached the same dead drop, and two null values **MUST NOT** compare equal for that purpose.
+MSG-1/4/2deb.1	MUST	A receiver **MUST** close the connection on a HANDSHAKE or HELLO whose payload is not a JSON object, and MUST NOT substitute the empty object for it: the payload bytes of the cleartext HELLO and HANDSHAKE are prologue input (HIVEMIND-CRYPTO-1 §3.3), and a repaired payload is not the one the sender bound.
+MSG-1/4/2deb.2	MUST NOT	A receiver MUST close the connection on a HANDSHAKE or HELLO whose payload is not a JSON object, and **MUST NOT** substitute the empty object for it: the payload bytes of the cleartext HELLO and HANDSHAKE are prologue input (HIVEMIND-CRYPTO-1 §3.3), and a repaired payload is not the one the sender bound.
+MSG-1/4/ef6f	MUST	A PING is the one type whose frame MAY omit the payload key, and a receiver **MUST** read the absent key as {}: a PING frame is the whole message, and an absent key there is the shape of the frame and not a lost value.
+MSG-1/4/757c	MUST	A receiver **MUST** close the connection on a HANDSHAKE or a HELLO whose frame omits the key.
+MSG-1/4/f5c2	MUST	Of these, flood_id and peer are required when present: each **MUST** be a non-empty string.
+MSG-1/4/194d.1	MUST	A receiver **MUST** ignore a PING whose payload has no such flood_id, or no such peer, and MUST NOT answer it.
+MSG-1/4/194d.2	MUST NOT	A receiver MUST ignore a PING whose payload has no such flood_id, or no such peer, and **MUST NOT** answer it.
+MSG-1/4/a639	MUST NOT	site_id and timestamp are OPTIONAL, and a receiver **MUST NOT** refuse a PING because one of them is absent.
+MSG-1/4/a0ae	MUST	So a BUS, SHARED_BUS, BROADCAST, PROPAGATE, ESCALATE, QUERY or CASCADE whose payload is {} is malformed, and a receiver **MUST** reject it as it rejects an absent payload.
+MSG-1/4/fe93	MUST NOT	A receiver **MUST NOT** admit an empty payload on one of the seven types above and leave the failure to a later reader of the inner message.
+MSG-1/4/c67c	MUST NOT	A node **MUST NOT** go further and test the fields of a Layer-1 bus message that is an object: that envelope belongs to the host voice OS, and HIVEMIND-BRIDGE-1 §2 requires a server to treat it as opaque except for the boundary operations that specification authorizes.
+MSG-1/4/2293	MUST NOT	A node **MUST NOT** inspect or rewrite the inner payload of a wrapped routing message except where another HiveMind specification explicitly permits it.
+MSG-1/5/3186	MUST	A node **MUST** set this when it cannot otherwise be derived from the connection.
+MSG-1/5/2767	MUST	When it is set, only a node whose own site identifier is equal **MUST** deliver the inner message to its Layer-1 bus.
+MSG-1/5/41e4	MUST NOT	A node with a different site identifier **MUST NOT** deliver it.
+MSG-1/5/0d96	MUST	The key is read from the outer envelope, so a node that builds a new envelope for the next hop **MUST** copy target_site_id onto it.
+MSG-1/5/6512	MUST NOT	A server **MUST NOT** select the recipient of a BUS message by a site identifier: a BUS message addressed to one peer is addressed by that peer's identifier in target_peers.
+MSG-1/5/c82f	MUST NOT	A node **MUST NOT** deliver the inner BUS message of that envelope to its Layer-1 bus.
+MSG-1/5/9b2f	MUST	A node that receives a directly addressed BUS or INTERCOM frame **MUST** ignore any target_site_id on it and deliver it normally: the sender chose this node by choosing this connection, so there is no fan-out for a site to restrict.
+MSG-1/5.1/0e70	MUST NOT	targets is provenance: a receiver **MUST NOT** make a delivery decision from it.
+MSG-1/5.1/6952.1	MUST	A node **MUST** write both, and MUST NOT collapse them into one:
+MSG-1/5.1/6952.2	MUST NOT	A node MUST write both, and **MUST NOT** collapse them into one:
+MSG-1/5.1/44da	MUST NOT	The two identifier spaces **MUST NOT** overlap: a public key is never also a per-connection peer identifier, and a per-connection peer identifier is never also a public key.
+MSG-1/5.1/c3e7	MUST	The loop-detection identifier **MUST** be unique to the node and stable across connections.
+MSG-1/5.1/e6d4	MUST NOT	A per-connection peer name **MUST NOT** be used for it: such names are assigned per link and deployments routinely leave every node on the same default, so loop detection keyed on them makes each node read every other node's hop as its own and drop legitimate traffic at the second hop.
+MSG-1/5.1/6865	MUST NOT	A node **MUST NOT** forward a routing message whose route already contains a node-identity hop naming it.
+MSG-1/5.1/87f4.1	MUST	A node that receives a routing message already naming it in route **MUST** still deliver that message locally — inject it on its own bus, answer the cascade, record the ping — and MUST suppress only the onward fan-out to peers and the forward upstream.
+MSG-1/5.1/87f4.2	MUST	A node that receives a routing message already naming it in route MUST still deliver that message locally — inject it on its own bus, answer the cascade, record the ping — and **MUST** suppress only the onward fan-out to peers and the forward upstream.
+MSG-1/5.1/383a	MUST NOT	A rejected or unauthenticated message **MUST NOT** be relayed as a side effect of being refused.
+MSG-1/5.2/82f6	MUST	query_id: A node that receives a request carrying none **MUST** mint one before it forwards or answers.
+MSG-1/5.2/d908	MUST	originator_peer: A node that receives a request carrying none **MUST** set it to the peer the request arrived from.
+MSG-1/5.2/2140.1	MUST	An envelope carrying it is an answer: the node **MUST** route it back toward the asker and MUST NOT treat it as a fresh request to admit, answer, or fan out.
+MSG-1/5.2/2140.2	MUST NOT	An envelope carrying it is an answer: the node MUST route it back toward the asker and **MUST NOT** treat it as a fresh request to admit, answer, or fan out.
+MSG-1/5.2/3271	MUST	A node **MUST** route an answer only when it holds outstanding correlation state for that answer's query_id and originator_peer — that is, only when this node admitted or forwarded the matching request and recorded its return path (§5.1).
+MSG-1/5.2/aac9	MUST	An answer the node holds no such state for **MUST** be dropped, not routed: honoring an unbacked originator_peer would let any peer deliver an answer — and the Layer-1 payload it carries — to any other peer it names.
+MSG-1/5.2/96d5.1	MUST	A node **MUST** carry query_id, originator_peer, and is_response unchanged on every answer it emits or relays, and MUST set responder_peer to itself on an answer it produces.
+MSG-1/5.2/96d5.2	MUST	A node MUST carry query_id, originator_peer, and is_response unchanged on every answer it emits or relays, and **MUST** set responder_peer to itself on an answer it produces.
+MSG-1/5.2/eedf	MUST NOT	They are distinct from any routing keys carried inside a wrapped Layer-1 payload; a node **MUST NOT** conflate the two.
+NODE-1/3.3/4dd3	MUST	For each of its downstream nodes it holds the credential the node authenticated with and the origination permissions that credential carries (§4), and it **MUST** enforce those permissions on every message that node originates.
+NODE-1/3.3/50e2	MUST NOT	A node **MUST NOT** be required to run the admission chain of HIVEMIND-POLICY-1 over traffic it only forwards.
+NODE-1/3.3/f993	MUST	A node **MUST** preserve the envelope (HIVEMIND-MSG-1 §4) of any message it forwards, including its routing metadata (HIVEMIND-MSG-1 §5).
+NODE-1/3.4/418b.1	MUST	Because a mesh may contain multiple paths, every node that forwards a PROPAGATE, an ESCALATE, a CASCADE, or a PING **MUST** record its passage in the message's route (HIVEMIND-MSG-1 §5) and MUST NOT forward a message whose route already names it.
+NODE-1/3.4/418b.2	MUST NOT	Because a mesh may contain multiple paths, every node that forwards a PROPAGATE, an ESCALATE, a CASCADE, or a PING MUST record its passage in the message's route (HIVEMIND-MSG-1 §5) and **MUST NOT** forward a message whose route already names it.
+NODE-1/3.4/52f2	MUST	The identifier a node records **MUST** be unique to it and stable across connections — its public key, never a per-connection peer name.
+NODE-1/3.4/a720	MUST	And the rule suppresses relaying only: a node that finds itself already named in a message's route **MUST** still handle that message locally, and withhold only the onward fan-out.
+NODE-1/4/c53e	MUST NOT	A satellite that receives it **MUST NOT** re-broadcast it.
+NODE-1/4/5eb9	MUST	A node that has downstream nodes of its own **MUST** fan it out to those nodes exactly once, which is how a broadcast reaches the lower tiers of a nested topology (§3.3).
+NODE-1/4/1c3c.1	MUST	A node **MUST** honour the traversal direction of the outer type and MUST NOT widen it — for example, it MUST NOT turn an ESCALATE into a mesh-wide PROPAGATE.
+NODE-1/4/1c3c.2	MUST NOT	A node MUST honour the traversal direction of the outer type and **MUST NOT** widen it — for example, it MUST NOT turn an ESCALATE into a mesh-wide PROPAGATE.
+NODE-1/4/1c3c.3	MUST NOT	A node MUST honour the traversal direction of the outer type and MUST NOT widen it — for example, it **MUST NOT** turn an ESCALATE into a mesh-wide PROPAGATE.
+NODE-1/4/edbd	MUST NOT	HELLO does not travel: it is a single-hop session exchange between two directly connected nodes (HIVEMIND-MSG-1 §3), and a node **MUST NOT** relay one.
+NODE-1/4/ded6	MUST NOT	An implementation **MUST NOT** split a pair.
+NODE-1/4/8d88	SHOULD	A deployment running a large or densely cross-connected mesh **SHOULD** bound a flood by the length of the message's route (HIVEMIND-MSG-1 §5), refusing to forward a message that already carries more than a configured number of hops.
+NODE-1/5/618b	MUST	When the backend has no more chunks, the node **MUST** send a stream-completion control message to mark the end of the answer.
+NODE-1/5/2fb2.1	MUST	A receiver **MUST** treat that control message as the terminator and MUST NOT expect further chunks for the query.
+NODE-1/5/2fb2.2	MUST NOT	A receiver MUST treat that control message as the terminator and **MUST NOT** expect further chunks for the query.
+NODE-1/5/16c0.1	MUST NOT	If the backend produces no answer at all, the node **MUST NOT** fabricate an empty answer; instead it SHOULD escalate the QUERY further upstream so another node may answer.
+NODE-1/5/16c0.2	SHOULD	If the backend produces no answer at all, the node MUST NOT fabricate an empty answer; instead it **SHOULD** escalate the QUERY further upstream so another node may answer.
+NODE-1/5/d6e6	MUST	An originator that has received neither a further chunk, a hive.query.complete, nor a hive.query.timeout within a deployment-configured interval **MUST** treat the query as failed and MAY re-issue it.
+POLICY-1/2/9cb9	MUST	Every inbound message crosses the message-type gate (§4); in addition, every message that carries application content — every BUS message and every BINARY payload — **MUST** cross the full chain before reaching the answering backend.
+POLICY-1/2/227e	MUST	Mutations from an earlier allow verdict **MUST** be applied to the message before the next policy sees it, so each policy reasons over the message as shaped by those before it.
+POLICY-1/2/d0e6.1	MUST NOT	After a message is successfully admitted and emitted, the chain MAY notify every policy for accounting or audit; such notifications **MUST NOT** change the verdict and their failures MUST be ignored.
+POLICY-1/2/d0e6.2	MUST	After a message is successfully admitted and emitted, the chain MAY notify every policy for accounting or audit; such notifications MUST NOT change the verdict and their failures **MUST** be ignored.
+POLICY-1/2/40ca	MUST	A policy that wishes to exempt privileged clients **MUST** check the flag itself.
+POLICY-1/2.1/3066	MUST	A node **MUST** run the chain over the messages a connected node sends it, on the path into its answering backend.
+POLICY-1/2.1/80a4	MUST NOT	A node **MUST NOT** run the chain over a message it sends to a connected node.
+POLICY-1/3/ccf8	MUST	It **MUST** carry a stable, machine-readable code (§6), a human-readable reason, and MAY carry structured data.
+POLICY-1/3/fe77	MUST	A mutation that targets a Layer-1 backend **MUST** apply its change at the boundary defined by HIVEMIND-BRIDGE-1 §5.
+POLICY-1/3/c9c6.1	MUST	A policy author **MUST** use stable codes and SHOULD reuse a registered code only when its meaning matches.
+POLICY-1/3/c9c6.2	SHOULD	A policy author MUST use stable codes and **SHOULD** reuse a registered code only when its meaning matches.
+POLICY-1/4/7c6c	MUST	Every chain **MUST** begin with a message-type gate that is always present, first within the chain, and cannot be removed or reordered.
+POLICY-1/4/908d	MUST	A message whose msg_type is not in the client's whitelist **MUST** be denied with a stable type-disallowed code.
+POLICY-1/4/55ca	MUST	The gate **MUST** resolve the whitelist freshly enough that a grant or revocation takes effect without requiring the client to reconnect.
+POLICY-1/4/2561	MUST	The gate **MUST** deny every BINARY payload from a client whose whitelist is empty.
+POLICY-1/4/c40b	MUST	A deployment that needs a finer split **MUST** add a policy that examines the tag.
+POLICY-1/4/1042	MUST NOT	It is a property of the *client's mesh credentials*, not a Layer-1 session field, and **MUST NOT** be confused with the session restrictions a backend-specific mutation may inject (HIVEMIND-BRIDGE-1 §5).
+POLICY-1/4/1a8a	MUST NOT	A server **MUST NOT** filter a message it delivers to a client against that client's whitelist.
+POLICY-1/4.1/140a	MUST	A message whose session names the reserved id **MUST** be denied when the client holds no administrative standing, with a stable reserved-session code (§6).
+POLICY-1/4.1/da63	MUST	A privileged client (§2) **MUST** be allowed through it.
+POLICY-1/5/7cba	MUST	Any exception raised by a policy, or by the application of a mutation, **MUST** be converted into a deny.
+POLICY-1/5/1691	SHOULD	The denial **SHOULD** name the offending policy or mutation in its structured data.
+POLICY-1/5/8a99	MUST	If the chain itself cannot be constructed, the server **MUST** install a fallback that denies every message rather than admitting traffic unchecked.
+POLICY-1/5/02a1	MUST NOT	A server **MUST NOT** honour the mark on the message-type gate (§4), whether the mark comes from configuration or from the caller that built the chain.
+POLICY-1/6/4606	MUST	When the chain denies a message, the client **MUST** receive a BUS message reporting the denial.
+POLICY-1/6/0725	MUST	The string is normative: it is the type a client listens for, and a server **MUST** emit exactly it.
+POLICY-1/6/5211.1	SHOULD	A client **SHOULD** branch on code; reason is informational and MUST NOT be parsed for control flow.
+POLICY-1/6/5211.2	MUST NOT	A client SHOULD branch on code; reason is informational and **MUST NOT** be parsed for control flow.
+TRANSPORT-1/2/150c	MUST	Any transport, to be conformant, **MUST** provide:
+TRANSPORT-1/2/6e76	MUST	Byte-stream delivery. It **MUST** carry the opaque frame bytes produced by HIVEMIND-WIRE-1, in either text-encoded or binary form, without altering them.
+TRANSPORT-1/2/7a1d	MUST	A transport that cannot carry raw bytes **MUST** use a reversible encoding (e.g. Base64) and restore the exact bytes on the far side.
+TRANSPORT-1/2/1922	MUST	A connection lifecycle. It **MUST** expose, in order: a point at which a connecting peer is admitted (its credentials presented and looked up), a message loop over which frames flow in both directions, and a disconnect signal when the peer leaves.
+TRANSPORT-1/2/49be	MUST	Per-peer FIFO ordering. Frames from one peer **MUST** be delivered to the node in the order sent, and frames to one peer in the order emitted.
+TRANSPORT-1/2/675d	MUST	Opacity. The carrier, and any intermediary on the path, **MUST** be able to treat a frame as opaque bytes.
+TRANSPORT-1/2/343b	MUST NOT	Delivery **MUST NOT** require any party to read the frame.
+TRANSPORT-1/2/ad6f.1	MUST NOT	Non-interference. Binding code **MUST NOT** alter a frame, and MUST NOT make a delivery decision from its contents.
+TRANSPORT-1/2/ad6f.2	MUST NOT	Non-interference. Binding code MUST NOT alter a frame, and **MUST NOT** make a delivery decision from its contents.
+TRANSPORT-1/2/d705	MUST NOT	Logging and metrics are an exception: a binding MAY decode a frame to record it, but the record **MUST NOT** change what the binding delivers.
+TRANSPORT-1/2.1/2ea3	MUST	A transport **MUST** treat a reconnection as a new connection.
+TRANSPORT-1/2.1/c87e	SHOULD	A reconnecting peer **SHOULD** apply bounded exponential backoff between attempts.
+TRANSPORT-1/2.1/37b7	SHOULD	It **SHOULD** also apply jitter to the delay, because many peers that reconnect together after a server restart otherwise arrive in step.
+TRANSPORT-1/2.2/4ea4	MUST	A binding that supports the limit **MUST** state, in its own section, what it counts and how it refuses.
+TRANSPORT-1/2.2/57ee.1	MUST	The count is derived, never kept. A node **MUST** take the count from the live connection state the binding already holds, and MUST NOT hold a separate counter that an admit increments and a disconnect decrements.
+TRANSPORT-1/2.2/57ee.2	MUST NOT	The count is derived, never kept. A node MUST take the count from the live connection state the binding already holds, and **MUST NOT** hold a separate counter that an admit increments and a disconnect decrements.
+TRANSPORT-1/2.2/bd30	MUST	Such a binding **MUST** honour a limit of zero and a limit of one.
+TRANSPORT-1/2.2/27e5	MUST NOT	A higher limit asks it for nothing, and it **MUST NOT** report conformance to a higher limit it cannot count.
+TRANSPORT-1/2.2/1de8	SHOULD	The node closes the connection and **SHOULD** log the credential and the count.
+TRANSPORT-1/2.2/5c9b	MUST	The signals therefore **MUST** differ:
+TRANSPORT-1/2.2/804a	MUST	The refusal **MUST** carry the stable machine-readable reason string connection_limit.
+TRANSPORT-1/2.2/93d0	MUST NOT	It **MUST NOT** use 1008, which that binding already sends for an invalid credential and for a malformed message.
+TRANSPORT-1/2.2/268d	MUST NOT	It **MUST NOT** use 403, which is the answer to a credential that is refused outright.
+TRANSPORT-1/2.2/faf9.1	MUST	Any other binding **MUST** name its own refusal signal, and that signal MUST be distinct from the one it gives for a refused credential.
+TRANSPORT-1/2.2/faf9.2	MUST	Any other binding MUST name its own refusal signal, and that signal **MUST** be distinct from the one it gives for a refused credential.
+TRANSPORT-1/2.2/d575	MUST NOT	Established connections stay. A node **MUST NOT** close an established connection to make room for a new one.
+TRANSPORT-1/3/3675	SHOULD	The WebSocket binding is the reference transport and the one every general-purpose implementation **SHOULD** support.
+TRANSPORT-1/3/6179.1	SHOULD	An implementation **SHOULD** use WebSocket ping and pong to detect a dead link, and SHOULD treat a pong that does not arrive within the timeout as a disconnect.
+TRANSPORT-1/3/6179.2	SHOULD	An implementation SHOULD use WebSocket ping and pong to detect a dead link, and **SHOULD** treat a pong that does not arrive within the timeout as a disconnect.
+TRANSPORT-1/3/44e0	SHOULD NOT	A client's ping interval **SHOULD NOT** exceed the server's, because the server then drops the client first.
+TRANSPORT-1/4/da2f	MUST	The peer **MUST** open a session before sending or polling, and close it when done; these correspond to the admit and disconnect points of §2.
+TRANSPORT-1/4/6b72	MUST	Because there is no server push, the node **MUST** retain a peer's outbound frames until the peer polls them, until the session closes, or until an implementation-defined retention bound elapses.
+TRANSPORT-1/4/a307.1	MUST	The implementation **MUST** document the bound, and the bound SHOULD be at least an order of magnitude above the expected poll interval.
+TRANSPORT-1/4/a307.2	SHOULD	The implementation MUST document the bound, and the bound **SHOULD** be at least an order of magnitude above the expected poll interval.
+TRANSPORT-1/4/2954	SHOULD	The peer **SHOULD** poll often enough to bound response latency.
+TRANSPORT-1/5/925b	MUST	A binding **MUST** define a topic scheme comprising a client-to-server topic, a server-to-client topic, and a retained status topic per satellite.
+TRANSPORT-1/5/41a5	MUST	A binding **MUST** carry control frames with an at-least-once delivery guarantee (QoS 1) and MAY carry loss-tolerant audio frames (HIVEMIND-AUDIO-1) with at-most-once delivery (QoS 0) for latency.
+TRANSPORT-1/5/53d1	MUST	Disconnect detection **MUST** use the broker's last-will mechanism: each satellite registers a retained last-will on its status topic so the server learns of an ungraceful drop.
+TRANSPORT-1/5/755c	MUST	The broker **MUST** only ever see ciphertext (§2 opacity).
+TRANSPORT-1/6/6bc9	MUST	Because the carrier is a public store, an article that carries a HiveMessage frame **MUST** be end-to-end encrypted to the peer independently of the session layer.
+TRANSPORT-1/6/1e51	MUST	A payload larger than one article **MUST** be chunked and reassembled: each chunk carries a logical-message id, a zero-based sequence index, and the total chunk count, and a receiver reassembles in sequence order and suppresses duplicates on retrieval.
+WIRE-1/2/bbee.1	MUST	A node **MUST** send only encodings and frame kinds the peer advertised: it MUST NOT send a binary frame (§4) unless the peer announced binary framing, and MUST NOT use a text encoding (§3) the peer did not offer.
+WIRE-1/2/bbee.2	MUST NOT	A node MUST send only encodings and frame kinds the peer advertised: it **MUST NOT** send a binary frame (§4) unless the peer announced binary framing, and MUST NOT use a text encoding (§3) the peer did not offer.
+WIRE-1/2/bbee.3	MUST NOT	A node MUST send only encodings and frame kinds the peer advertised: it MUST NOT send a binary frame (§4) unless the peer announced binary framing, and **MUST NOT** use a text encoding (§3) the peer did not offer.
+WIRE-1/3/832b.1	MUST	A node **MUST** announce the encodings it accepts during the handshake (HIVEMIND-CRYPTO-1 §3.3 preference lists) and MUST NOT offer an encoding it does not implement.
+WIRE-1/3/832b.2	MUST NOT	A node MUST announce the encodings it accepts during the handshake (HIVEMIND-CRYPTO-1 §3.3 preference lists) and **MUST NOT** offer an encoding it does not implement.
+WIRE-1/3/f241	MUST	A node **MUST** support at least one registered encoding; negotiation selects an encoding only when both peers offer it.
+WIRE-1/3/fe20	MUST NOT	A node **MUST NOT** treat the choice of encoding as security-relevant — confidentiality and integrity come from HIVEMIND-CRYPTO-1, not from the encoding.
+WIRE-1/4.1/03cc	MUST	A receiver **MUST** reject a frame whose frame-format version it does not implement.
+WIRE-1/4.1/09d6.1	MUST NOT	A sender **MUST NOT** build a frame whose metadata block exceeds it, and MUST either shorten the metadata, rely on compression (§6) to bring the encoded block under the limit, or send the message as a text frame (§3) instead.
+WIRE-1/4.1/09d6.2	MUST	A sender MUST NOT build a frame whose metadata block exceeds it, and **MUST** either shorten the metadata, rely on compression (§6) to bring the encoded block under the limit, or send the message as a text frame (§3) instead.
+WIRE-1/4.1/8c1d	SHOULD	A frame with no metadata fields carries the empty object {}, whose uncompressed length is two bytes: a sender **SHOULD** emit this canonical form, and MAY instead emit a zero-length block (metadata_len = 0) as a space optimization.
+WIRE-1/4.1/8856.1	MUST	A receiver **MUST** decode the block as a UTF-8 JSON object, and MUST treat a zero-length block as an equivalent empty field set without attempting to parse it; a block that (after decompression) is not a valid UTF-8 JSON object makes the frame malformed, and a receiver MUST reject it.
+WIRE-1/4.1/8856.2	MUST	A receiver MUST decode the block as a UTF-8 JSON object, and **MUST** treat a zero-length block as an equivalent empty field set without attempting to parse it; a block that (after decompression) is not a valid UTF-8 JSON object makes the frame malformed, and a receiver MUST reject it.
+WIRE-1/4.1/8856.3	MUST	A receiver MUST decode the block as a UTF-8 JSON object, and MUST treat a zero-length block as an equivalent empty field set without attempting to parse it; a block that (after decompression) is not a valid UTF-8 JSON object makes the frame malformed, and a receiver **MUST** reject it.
+WIRE-1/4.1/6fef	MUST NOT	A receiver **MUST NOT** reject a frame for carrying metadata members it does not recognize; unknown members are ignored.
+WIRE-1/4.1/04cc.1	MUST	The frame is byte-aligned at the front: a sender **MUST** prepend zero bits until the total frame length is a multiple of 8, and a receiver MUST skip leading zero bits until the first 1 bit, which is the start marker.
+WIRE-1/4.1/04cc.2	MUST	The frame is byte-aligned at the front: a sender MUST prepend zero bits until the total frame length is a multiple of 8, and a receiver **MUST** skip leading zero bits until the first 1 bit, which is the start marker.
+WIRE-1/4.2/231e	MUST NOT	The code stays reserved: a revision **MUST NOT** give it to another type.
+WIRE-1/4.2/2f56.1	MUST NOT	A sender **MUST NOT** emit them, and a receiver MUST reject a frame carrying one as malformed rather than mapping it to any type.
+WIRE-1/4.2/2f56.2	MUST	A sender MUST NOT emit them, and a receiver **MUST** reject a frame carrying one as malformed rather than mapping it to any type.
+WIRE-1/4.2/1102	MUST	A receiver **MUST** map an assigned 5-bit value back to its message type.
+WIRE-1/4.2/161d	MUST NOT	This assignment is frozen: it is the wire contract that existing decoders implement, so a revision **MUST NOT** renumber an assigned code, even to make the ordering tidier.
+WIRE-1/4.3/5581	MUST	INTERCOM has no binary code and **MUST** be sent as a text-encoded frame (§3), even on a connection that uses binary framing for other messages.
+WIRE-1/4.3/c537	MUST	Such a connection therefore mixes binary frames (for BUS, BINARY, and the other coded types) with text frames (for INTERCOM) as needed, and a receiver **MUST** accept both forms on the same connection.
+WIRE-1/5/d275.1	MUST	A receiver **MUST** honour the tag and MUST treat an unknown tag as UNDEFINED rather than erroring.
+WIRE-1/5/d275.2	MUST	A receiver MUST honour the tag and **MUST** treat an unknown tag as UNDEFINED rather than erroring.
+WIRE-1/6/3961	MUST	A receiver **MUST** decompress both before parsing.
+WIRE-1/6/cad9.1	SHOULD	Compression reduces large payloads materially but adds fixed overhead; a sender **SHOULD** set the flag only when the uncompressed size makes it worthwhile and MUST NOT assume the receiver can infer compression from anything other than the flag.
+WIRE-1/6/cad9.2	MUST NOT	Compression reduces large payloads materially but adds fixed overhead; a sender SHOULD set the flag only when the uncompressed size makes it worthwhile and **MUST NOT** assume the receiver can infer compression from anything other than the flag.
+WIRE-1/6/0273	SHOULD	An implementation **SHOULD** disable compression for such payloads.
+WIRE-1/7/ff7b.1	MUST	A sender **MUST** keep each segment's payload within the transport-message limit, and — because the Noise nonce is strictly sequential (HIVEMIND-CRYPTO-1 §3.5) — MUST place all segments of one message on the wire contiguously and in order, never interleaving the segments of two messages on the same connection direction.
+WIRE-1/7/ff7b.2	MUST	A sender MUST keep each segment's payload within the transport-message limit, and — because the Noise nonce is strictly sequential (HIVEMIND-CRYPTO-1 §3.5) — **MUST** place all segments of one message on the wire contiguously and in order, never interleaving the segments of two messages on the same connection direction.
+WIRE-1/7/83b4	MUST	A receiver **MUST** reject, as a fatal transport error, a more or last segment that arrives with no open buffer, a first or single segment that arrives while a buffer is already open (the previous message never completed), and a reassembly that exceeds a bounded byte cap.

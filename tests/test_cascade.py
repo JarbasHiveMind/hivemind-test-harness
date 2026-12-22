@@ -8,6 +8,7 @@ import threading
 import time
 import uuid
 
+import pytest
 from ovos_bus_client.message import Message
 
 from hivemind_bus_client.message import HiveMessage, HiveMessageType
@@ -179,6 +180,7 @@ class TestCascadeRelayForwarding:
 class TestCascadeACLDenied:
     """TS-CASCADE-05 — can_propagate=False disconnects client."""
 
+    @pytest.mark.clause("NODE-1/4/ded6")
     def test_cascade_acl_denied(self):
         b = TopologyBuilder()
         try:

@@ -17,6 +17,7 @@ import unittest
 from types import SimpleNamespace
 from unittest.mock import MagicMock
 
+import pytest
 from ovos_bus_client.message import Message
 from ovos_utils.fakebus import FakeBus
 
@@ -128,6 +129,7 @@ class TestHttpRetentionBound(unittest.TestCase):
         from hivemind_http_protocol import RetentionQueue
         return RetentionQueue(maxsize=max_frames, ttl=retention_seconds)
 
+    @pytest.mark.clause("TRANSPORT-1/4/6b72")
     def test_frames_within_the_bound_are_delivered_on_poll(self):
         queue = self._queue()
         queue.put("first")
@@ -136,6 +138,7 @@ class TestHttpRetentionBound(unittest.TestCase):
         self.assertEqual(queue.drain(), ["first", "second"])
         self.assertEqual(queue.drain(), [])
 
+    @pytest.mark.clause("TRANSPORT-1/4/6b72")
     def test_unpolled_frames_are_dropped_once_the_retention_bound_elapses(self):
         """The sweep lives in the store, not the queue, and that is the path
         the listener uses: every ``registry.messages(key)`` sweeps expired
@@ -192,6 +195,7 @@ class TestBinaryFrameMetadataLimit(unittest.TestCase):
     every field after the metadata unreadable.
     """
 
+    @pytest.mark.clause("WIRE-1/4.1/09d6.2")
     def test_compression_rescues_an_over_long_metadata_block(self):
         from hivemind_bus_client.serialization import decode_bitstring, get_bitstring
         metadata = {"pad": "a" * 400}
@@ -202,6 +206,7 @@ class TestBinaryFrameMetadataLimit(unittest.TestCase):
 
         self.assertEqual(decode_bitstring(frame.bytes).metadata, metadata)
 
+    @pytest.mark.clause("WIRE-1/4.1/09d6.1")
     def test_an_incompressible_over_long_metadata_block_is_refused(self):
         from hivemind_bus_client.exceptions import MetadataTooLarge
         from hivemind_bus_client.serialization import get_bitstring
@@ -213,6 +218,7 @@ class TestBinaryFrameMetadataLimit(unittest.TestCase):
                           payload=Message("speak"),
                           hivemeta=metadata)
 
+    @pytest.mark.clause("WIRE-1/4.1/09d6.1")
     def test_an_explicitly_uncompressed_over_long_block_is_refused(self):
         from hivemind_bus_client.exceptions import MetadataTooLarge
         from hivemind_bus_client.serialization import get_bitstring
@@ -250,6 +256,7 @@ class TestRawAudioFormatRejection(unittest.TestCase):
     def _refusals(client):
         return [call.args[0].payload for call in client.send.call_args_list]
 
+    @pytest.mark.clause("AUDIO-1/2/31e5")
     def test_an_unsupported_stream_is_refused_and_not_transcribed(self):
         proto = self._protocol()
         client = self._client()

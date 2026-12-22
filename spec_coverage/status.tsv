@@ -1,0 +1,231 @@
+# One line for each clause of clauses.tsv that no test of this repository proves.
+# gap: no test. untestable: the reason. elsewhere: <owner>/<repo> <file>::<test> ...
+#
+# clause	status	note
+AGENT-1/2/fa3c	gap	the tests use a stand-in backend
+AGENT-1/2/f993	gap
+AGENT-1/3.0/d667	gap	the test proves that the server asks for a bus per client, with a stand-in backend
+AGENT-1/3.2/e1f0	elsewhere	JarbasHiveMind/hivemind-ovos-agent-plugin tests/test_isolation.py::TestClientIsolation::test_forwarded_message_marks_source_as_hive
+AGENT-1/3.2/0c5d	gap	the tests use a stand-in backend
+AGENT-1/3.2/42be	elsewhere	JarbasHiveMind/hivemind-ovos-agent-plugin tests/test_session_owned_delivery.py::test_namespace_alone_does_not_deliver
+AGENT-1/3.2/f962	elsewhere	JarbasHiveMind/hivemind-ovos-agent-plugin tests/test_session_owned_delivery.py::test_gone_destination_peer_warning_names_it_and_the_session
+AGENT-1/3.2/cbd2	elsewhere	JarbasHiveMind/hivemind-ovos-agent-plugin tests/test_session_owned_delivery.py::test_the_request_itself_is_not_warned_as_an_undelivered_response tests/test_session_owned_delivery.py::test_service_traffic_with_no_peer_is_not_warned
+AGENT-1/4.1/f440	gap
+AGENT-1/4.2/4a2d.1	gap
+AGENT-1/4.2/4a2d.2	gap
+AGENT-1/4.3/88f5.1	gap	only the key by responder is tested, not by query
+AGENT-1/4.3/88f5.2	gap	the test calls private methods of the listener
+AGENT-1/5/b7cd	gap
+AGENT-1/5/fa58	gap
+AGENT-1/5/eacd	gap	the tests of the interval build the client without its constructor and arm the timer themselves
+AUDIO-1/1/54a9	gap
+AUDIO-1/2/0019.1	gap	the metadata of the tests is equal to the default values
+AUDIO-1/2/0019.2	gap
+AUDIO-1/3/6829	gap
+AUDIO-1/4/6528	gap
+AUDIO-1/5/881f	gap	the metadata of the tests is equal to the default values
+AUDIO-1/5/0fc2.1	gap
+AUDIO-1/5/0fc2.2	gap
+BRIDGE-1/0/7213	untestable	names the scope of OVOS-BRIDGE-1; the requirements are in the sections below it
+BRIDGE-1/3.1/7a97	elsewhere	JarbasHiveMind/HiveMind-core tests/test_the_node_owns_the_routing_keys.py::test_a_client_written_peer_key_does_not_survive_either
+BRIDGE-1/3.1/de3a	elsewhere	JarbasHiveMind/HiveMind-core tests/test_the_node_owns_the_routing_keys.py::test_a_client_written_peer_key_does_not_survive_either
+BRIDGE-1/3.2/899c.3	gap	the test knows only the node name and the site id, not the public key
+BRIDGE-1/3.3/e389.1	elsewhere	JarbasHiveMind/hivemind-ovos-agent-plugin tests/test_isolation.py::TestClientIsolation::test_forwarded_message_marks_source_as_hive
+BRIDGE-1/3.3/e389.2	elsewhere	JarbasHiveMind/hivemind-ovos-agent-plugin tests/test_isolation.py::TestClientIsolation::test_forwarded_message_marks_source_as_hive
+BRIDGE-1/3.4/08c9	gap
+BRIDGE-1/3.4/d8ad	gap	hivemind-ovos-agent-plugin logs such a message and does not send it
+BRIDGE-1/3.4/45c9	gap
+BRIDGE-1/3.4/571f	gap
+BRIDGE-1/3.4/d05f	gap
+BRIDGE-1/3.4/f0a8	gap
+BRIDGE-1/4/4b28	elsewhere	JarbasHiveMind/HiveMind-core tests/test_session_unnat_outbound.py::test_namespaced_session_is_unnatted_and_input_not_mutated
+BRIDGE-1/4/4ac6	gap	two live connections with one key and one session name share a session: HiveMind-core pull request 384
+BRIDGE-1/4/4874	gap	hivemind-core drops a session field that OVOS-SESSION-1 does not name
+BRIDGE-1/4.1/3f87	gap	hivemind-core translates session ids, so the clause does not apply to it
+BRIDGE-1/4.2/3057.1	gap	hivemind-core does not implement it
+BRIDGE-1/4.2/3057.2	gap	hivemind-core does not implement it
+BRIDGE-1/4.2/5a17.1	gap	only lang is tested, not location and units
+BRIDGE-1/4.2/5a17.2	gap
+BRIDGE-1/4.2/0a1f	untestable	a rule for specification authors
+BRIDGE-1/4.2/88c4	gap	hivemind-core does not implement it
+BRIDGE-1/4.2/8bd6.1	gap	hivemind-core does not implement it
+BRIDGE-1/4.2/8bd6.2	gap	hivemind-core does not implement it
+BRIDGE-1/4.2/b1a8	gap	hivemind-core does not implement it
+BRIDGE-1/4.3/e49b	gap
+BRIDGE-1/4.3/e67e.1	gap
+BRIDGE-1/4.3/e67e.2	gap
+BRIDGE-1/4.3/e2da	gap
+BRIDGE-1/4.3/7204	gap
+BRIDGE-1/4.3/218b	gap	hivemind-core does not implement it
+BRIDGE-1/4.3/5de5	gap	hivemind-core does not implement it
+BRIDGE-1/4.3/91e3	gap
+BRIDGE-1/6/6370	gap
+BRIDGE-1/6/f78c	gap	the in-process network is synchronous: it needs a real socket
+BRIDGE-1/6/d20c	gap	the in-process network is synchronous: it needs a real socket
+BRIDGE-1/6/490b	gap	the in-process network is synchronous: it needs a real socket
+BRIDGE-1/6/9f3f	gap	the in-process network is synchronous: it needs a real socket
+CRYPTO-1/2/a52e.1	gap
+CRYPTO-1/2/a52e.2	gap	test_no_recorded_message_contains_the_private_key looks only at the RSA key
+CRYPTO-1/2/87b0	gap	only the static key is tested, not the identifier and the RSA key
+CRYPTO-1/2/d5fc.1	gap
+CRYPTO-1/2/d5fc.2	gap	depends on the names that the applications give
+CRYPTO-1/2/ed7b.1	elsewhere	JarbasHiveMind/hivemind-websocket-client tests/test_identity_app_name.py::test_an_app_name_gives_the_application_its_own_identity_file
+CRYPTO-1/2/ed7b.2	gap	NodeIdentity() with no app_name uses the shared file, and a test of hivemind-websocket-client pins that
+CRYPTO-1/3/8479	gap
+CRYPTO-1/3.2/84df	gap	test_protocol_v3_noise.py::test_noise_pinning_aborts_on_contradicted_key can prove the client half
+CRYPTO-1/3.2/f98c	gap	test_protocol_v3_noise.py::test_kkpsk0_negotiated_on_reconnect can prove it
+CRYPTO-1/3.2/4582	gap	test_protocol_v3_noise.py::test_kkpsk0_negotiated_on_reconnect can prove it
+CRYPTO-1/3.2/2e4b.1	gap	test_protocol_v3_noise.py::test_kkpsk0_negotiated_on_reconnect can prove it
+CRYPTO-1/3.2/2e4b.2	gap	test_protocol_v3_noise.py::test_default_pattern_is_xxpsk2 can prove it
+CRYPTO-1/3.2/f0e0	gap
+CRYPTO-1/3.2/7d28	gap
+CRYPTO-1/3.2/47f9	elsewhere	JarbasHiveMind/hivemind-websocket-client tests/e2e/test_pinned_key_refusal.py::test_a_server_key_that_contradicts_the_pin_stops_the_client
+CRYPTO-1/3.3/fa4d	gap
+CRYPTO-1/3.3/0bb8.1	gap
+CRYPTO-1/3.3/0bb8.2	gap
+CRYPTO-1/3.3/bea1	gap
+CRYPTO-1/3.3/33dd.1	gap
+CRYPTO-1/3.3/33dd.2	gap
+CRYPTO-1/3.3/33dd.3	gap
+CRYPTO-1/3.3/213b	gap
+CRYPTO-1/3.3/f132	gap	the prologue tests build both prologues themselves, not through the client and the server
+CRYPTO-1/3.3/2fb9	gap	the prologue tests build both prologues themselves, not through the client and the server
+CRYPTO-1/3.4/e7cc	untestable	a rule for the design of a deployment, with no behaviour to observe
+CRYPTO-1/3.4/b8ca	gap	test_protocol_v3_noise.py::test_weak_password_refused_at_ingestion can prove it
+CRYPTO-1/3.4/5dcb	gap
+CRYPTO-1/3.5/3b67	gap	test_protocol_v3_noise.py::test_v3_noise_handshake_and_encrypted_roundtrip touches it
+CRYPTO-1/3.5/cda1.1	gap
+CRYPTO-1/3.5/cda1.2	gap
+CRYPTO-1/3.5/24ac.1	elsewhere	JarbasHiveMind/hivemind-websocket-client tests/test_noise_chunking.py::TestConcurrency::test_two_threads_serialize_and_do_not_corrupt
+CRYPTO-1/3.5/24ac.2	elsewhere	JarbasHiveMind/hivemind-websocket-client tests/test_noise_chunking.py::TestConcurrency::test_two_threads_serialize_and_do_not_corrupt
+CRYPTO-1/3.5/6c9d	gap	test_protocol_v3_noise.py::test_noise_pinning_aborts_on_contradicted_key can prove the client half
+CRYPTO-1/3.5/63db	elsewhere	JarbasHiveMind/hivemind-websocket-client tests/e2e/test_pinned_key_refusal.py::test_a_server_key_that_contradicts_the_pin_stops_the_client
+CRYPTO-1/3.5/803f	elsewhere	JarbasHiveMind/hivemind-websocket-client tests/e2e/test_pinned_key_refusal.py::test_a_server_key_that_contradicts_the_pin_stops_the_client
+CRYPTO-1/4/4d60	gap
+CRYPTO-1/4/42d1.1	gap	the tests in HiveMind-core look only at the return value and the log
+CRYPTO-1/4/42d1.2	gap	the tests in HiveMind-core look only at the return value and the log
+CRYPTO-1/4/a82c	untestable	a rule about documentation
+CRYPTO-1/4/6c07	gap
+CRYPTO-1/4/c137.2	gap	the relay of the test has no key that could decrypt the payload
+CRYPTO-1/4/ce10	elsewhere	JarbasHiveMind/HiveMind-core tests/test_crypto_enforcement.py::TestRejectedIntercomIsNotRelayed::test_rejected_intercom_not_broadcast_to_peers tests/test_crypto_enforcement.py::TestRejectedIntercomIsNotRelayed::test_rejected_intercom_not_propagated_to_peers_or_master tests/test_crypto_enforcement.py::TestRejectedIntercomIsNotRelayed::test_rejected_intercom_not_escalated_to_master
+DISCOVERY-1/2.1/b7b8	gap	the test reads the default configuration and starts no announcement
+DISCOVERY-1/3/75c7	gap
+DISCOVERY-1/3/e7eb.1	untestable	a rule for the operator of a deployment
+DISCOVERY-1/3/e7eb.2	untestable	a rule for the operator of a deployment
+DISCOVERY-1/4/a244	gap	the test shows that the server refuses the client, not that the client checks the server
+DISCOVERY-1/4/a943	untestable	a rule for the operator of a deployment
+DISCOVERY-1/4/fc71	gap
+MSG-1/3/5bfa.2	gap
+MSG-1/3/a1f3	untestable	a rule for the author of a node: no input shows a type used for another intent
+MSG-1/3/4c73.1	gap
+MSG-1/3/4c73.2	elsewhere	JarbasHiveMind/HiveMind-core tests/test_unreadable_frame_by_stage.py::TestEstablishedSessionDropsTheFrame::test_the_next_valid_bus_message_is_still_handled
+MSG-1/3/a3fc.1	elsewhere	JarbasHiveMind/HiveMind-core tests/test_unreadable_frame_by_stage.py::TestEstablishedSessionDropsTheFrame::test_the_next_valid_bus_message_is_still_handled
+MSG-1/4/2c49	gap
+MSG-1/4/e627.2	gap	the relay of the test has no key that could decrypt the payload
+MSG-1/4/1c07	gap
+MSG-1/4/2deb.1	elsewhere	JarbasHiveMind/HiveMind-core tests/test_unreadable_frame_by_stage.py::TestMalformedHandshakeCloses::test_before_the_session_a_malformed_hello_or_handshake_closes
+MSG-1/4/2deb.2	elsewhere	JarbasHiveMind/HiveMind-core tests/test_unreadable_frame_by_stage.py::TestMalformedHandshakeCloses::test_before_the_session_a_malformed_hello_or_handshake_closes
+MSG-1/4/ef6f	elsewhere	JarbasHiveMind/hivemind-websocket-client tests/test_wire_payload_is_an_object.py::TestFromWireRefusesANonObjectPayload::test_a_type_that_carries_no_payload_may_omit_the_key
+MSG-1/4/757c	elsewhere	JarbasHiveMind/HiveMind-core tests/test_unreadable_frame_by_stage.py::TestMalformedHandshakeCloses::test_before_the_session_a_malformed_hello_or_handshake_closes
+MSG-1/4/f5c2	gap
+MSG-1/4/194d.1	gap
+MSG-1/4/194d.2	gap
+MSG-1/4/a639	gap
+MSG-1/4/a0ae	elsewhere	JarbasHiveMind/hivemind-websocket-client tests/test_payload_presence_at_the_door.py::TestAnEmptyEnvelopePayloadIsRefused::test_an_empty_payload_is_refused_at_the_door
+MSG-1/4/fe93	elsewhere	JarbasHiveMind/hivemind-websocket-client tests/test_payload_presence_at_the_door.py::TestAnEmptyEnvelopePayloadIsRefused::test_nothing_is_admitted_to_crash_later
+MSG-1/4/c67c	gap
+MSG-1/4/2293	gap
+MSG-1/5/6512	gap
+MSG-1/5/c82f	gap	the relay tests do not look at the agent bus of a node with no site match on an untargeted envelope
+MSG-1/5/9b2f	gap
+MSG-1/5.1/6952.1	gap
+MSG-1/5.1/6952.2	gap
+MSG-1/5.1/44da	gap
+MSG-1/5.1/c3e7	elsewhere	JarbasHiveMind/HiveMind-core tests/test_route_loop_suppression.py::test_propagate_appends_self_hop_keyed_on_public_key
+MSG-1/5.1/e6d4	elsewhere	JarbasHiveMind/HiveMind-core tests/test_route_loop_suppression.py::test_multirelay_chain_delivers_under_shared_default_peer
+MSG-1/5.2/2140.2	gap
+MSG-1/5.2/3271	elsewhere	JarbasHiveMind/HiveMind-core tests/test_query_participation_binding.py::test_self_record_forgery_is_dropped tests/test_query_participation_binding.py::test_legit_query_answer_routes_to_the_recorded_return_path
+MSG-1/5.2/aac9	elsewhere	JarbasHiveMind/HiveMind-core tests/test_query_participation_binding.py::test_crafted_route_forgery_is_dropped tests/test_query_participation_binding.py::test_self_record_forgery_is_dropped
+MSG-1/5.2/eedf	untestable	a rule for the author of a node: the two key spaces have no shared input
+NODE-1/3.3/f993	elsewhere	JarbasHiveMind/HiveMind-core tests/test_mesh_routing_conformance.py::test_relayed_propagate_keeps_target_site_and_metadata tests/test_mesh_routing_conformance.py::test_relayed_escalate_keeps_target_site_and_metadata
+NODE-1/3.4/418b.1	gap	the route tests do not look at the hop that a relay adds
+NODE-1/3.4/52f2	elsewhere	JarbasHiveMind/HiveMind-core tests/test_route_loop_suppression.py::test_propagate_appends_self_hop_keyed_on_public_key
+NODE-1/4/c53e	gap
+NODE-1/4/5eb9	gap
+NODE-1/4/8d88	elsewhere	JarbasHiveMind/HiveMind-core tests/test_flood_hop_ceiling.py::test_a_propagate_past_the_ceiling_is_not_forwarded
+NODE-1/5/2fb2.1	gap
+NODE-1/5/2fb2.2	gap
+NODE-1/5/d6e6	gap	the tests of the interval build the client without its constructor and arm the timer themselves
+POLICY-1/2/9cb9	gap	only one policy and only BUS are tested end to end
+POLICY-1/2/d0e6.1	gap
+POLICY-1/2.1/80a4	gap
+POLICY-1/3/fe77	gap
+POLICY-1/3/c9c6.1	untestable	a rule for policy authors
+POLICY-1/3/c9c6.2	untestable	a rule for policy authors
+POLICY-1/4/55ca	gap	the whitelist tests drop the cached user themselves, which hides the clause
+POLICY-1/4/c40b	untestable	a rule for the operator of a deployment
+POLICY-1/4/1a8a	elsewhere	JarbasHiveMind/hivemind-ovos-agent-plugin tests/test_session_owned_delivery.py::test_types_outside_allowed_types_are_still_delivered
+POLICY-1/4.1/140a	elsewhere	JarbasHiveMind/HiveMind-core tests/test_session_isolation.py::TestReservedDefaultSession::test_core_policy_chain_denies_a_non_admin_default_session
+POLICY-1/6/5211.1	gap
+POLICY-1/6/5211.2	gap
+TRANSPORT-1/2/150c	untestable	introduces the list of requirements below it
+TRANSPORT-1/2/6e76	gap
+TRANSPORT-1/2/7a1d	gap
+TRANSPORT-1/2/1922	gap
+TRANSPORT-1/2/49be	gap
+TRANSPORT-1/2/675d	gap
+TRANSPORT-1/2/343b	gap
+TRANSPORT-1/2/ad6f.1	gap
+TRANSPORT-1/2/ad6f.2	gap
+TRANSPORT-1/2/d705	gap
+TRANSPORT-1/2.1/2ea3	gap
+TRANSPORT-1/2.1/c87e	gap
+TRANSPORT-1/2.1/37b7	gap
+TRANSPORT-1/2.2/4ea4	untestable	a rule about documentation
+TRANSPORT-1/2.2/57ee.1	gap	no binding has a connection limit: HiveMind-core#18
+TRANSPORT-1/2.2/57ee.2	gap	no binding has a connection limit: HiveMind-core#18
+TRANSPORT-1/2.2/bd30	gap	no binding has a connection limit: HiveMind-core#18
+TRANSPORT-1/2.2/27e5	gap	no binding has a connection limit: HiveMind-core#18
+TRANSPORT-1/2.2/1de8	gap	no binding has a connection limit: HiveMind-core#18
+TRANSPORT-1/2.2/5c9b	untestable	introduces the requirements of each binding below it
+TRANSPORT-1/2.2/804a	gap	no binding has a connection limit: HiveMind-core#18
+TRANSPORT-1/2.2/93d0	gap	no binding has a connection limit: HiveMind-core#18
+TRANSPORT-1/2.2/268d	gap	no binding has a connection limit: HiveMind-core#18
+TRANSPORT-1/2.2/faf9.1	gap	no binding has a connection limit: HiveMind-core#18
+TRANSPORT-1/2.2/faf9.2	gap	no binding has a connection limit: HiveMind-core#18
+TRANSPORT-1/2.2/d575	gap	no binding has a connection limit: HiveMind-core#18
+TRANSPORT-1/3/3675	untestable	a recommendation of a binding, with no behaviour to observe
+TRANSPORT-1/3/6179.1	gap
+TRANSPORT-1/3/6179.2	gap
+TRANSPORT-1/3/44e0	gap
+TRANSPORT-1/4/da2f	gap
+TRANSPORT-1/4/a307.1	untestable	a rule about documentation
+TRANSPORT-1/4/a307.2	gap
+TRANSPORT-1/4/2954	gap
+TRANSPORT-1/5/925b	elsewhere	JarbasHiveMind/hivemind-mqtt-protocol tests/e2e/test_mqtt_e2e.py::test_topic_uses_api_key_directly tests/e2e/test_mqtt_e2e.py::test_satellite_publishes_retained_online
+TRANSPORT-1/5/41a5	gap	the test in hivemind-mqtt-protocol calls a private method
+TRANSPORT-1/5/53d1	gap	the test in hivemind-mqtt-protocol uses a mock client and does not look at the retain flag
+TRANSPORT-1/5/755c	gap	hivemind-mqtt-protocol tests only the direction to the server
+TRANSPORT-1/6/6bc9	gap
+TRANSPORT-1/6/1e51	elsewhere	JarbasHiveMind/hivemind-usenet tests/e2e/test_usenet_e2e.py::TestCarrierBehaviourEndToEnd::test_large_bus_payload_chunks_and_reassembles tests/test_carrier.py::TestCarrierBuffer::test_out_of_order_delivery tests/test_carrier.py::TestCarrierBuffer::test_duplicate_seq_dropped
+WIRE-1/2/bbee.1	gap
+WIRE-1/2/bbee.2	gap
+WIRE-1/2/bbee.3	gap
+WIRE-1/3/832b.1	gap
+WIRE-1/3/832b.2	gap
+WIRE-1/3/fe20	gap	the test of the encodings uses the ciphers of protocol 2, not the Noise transport
+WIRE-1/4.1/8c1d	gap
+WIRE-1/4.1/8856.1	gap
+WIRE-1/4.1/8856.2	elsewhere	JarbasHiveMind/hivemind-websocket-client tests/test_serialization.py::TestDecodeBitstring::test_zero_length_metadata_block_decodes_as_empty
+WIRE-1/4.1/8856.3	gap	hivemind-websocket-client tests bytes that are not JSON, not JSON that is no object
+WIRE-1/4.1/6fef	gap
+WIRE-1/4.1/04cc.1	elsewhere	JarbasHiveMind/hivemind-websocket-client tests/test_bitstring_major_versions.py::TestEncoderPadding::test_frames_are_left_padded_to_a_byte_boundary
+WIRE-1/4.1/04cc.2	gap	the test in hivemind-websocket-client uses a frame that needs no padding
+WIRE-1/4.3/5581	elsewhere	JarbasHiveMind/HiveMind-core tests/test_intercom_on_binarize.py::TestIntercomTextOnBinarizeConnection::test_intercom_is_sent_as_text_on_a_noise_binarize_connection
+WIRE-1/4.3/c537	gap
+WIRE-1/5/d275.2	gap
+WIRE-1/6/cad9.2	gap
+WIRE-1/6/0273	gap
+WIRE-1/7/ff7b.1	gap
+WIRE-1/7/ff7b.2	elsewhere	JarbasHiveMind/hivemind-websocket-client tests/test_noise_chunking.py::TestConcurrency::test_two_threads_serialize_and_do_not_corrupt
+WIRE-1/7/83b4	elsewhere	JarbasHiveMind/hivemind-websocket-client tests/test_noise_chunking.py::TestMalformedSequences tests/test_noise_chunking.py::TestReassemblyCap::test_cap_exceeded_rejects_and_resets

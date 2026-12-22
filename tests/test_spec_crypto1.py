@@ -162,6 +162,7 @@ class TestPasswordVerifierIsCheckedAtHandshakeTime:
     read as conformance.
     """
 
+    @pytest.mark.clause("CRYPTO-1/3/b133")
     def test_a_wrong_password_leaves_no_session_and_no_client(self):
         master, satellite = _attempt_password_handshake(WRONG_PASSWORD)
         try:
@@ -179,6 +180,7 @@ class TestPasswordVerifierIsCheckedAtHandshakeTime:
             master.cleanup()
             satellite.cleanup()
 
+    @pytest.mark.clause("CRYPTO-1/3.4/693a")
     def test_the_matching_password_completes_and_derives_a_session_key(self):
         satellite = SatelliteNode.create("S0")
         master, satellite = _attempt_password_handshake(
@@ -457,6 +459,7 @@ class TestNoisePskDerivation:
         from poorman_handshake.noise import derive_psk
         return derive_psk(password, node_id=node_id)
 
+    @pytest.mark.clause("CRYPTO-1/3.4/1a78")
     def test_the_psk_is_32_bytes(self):
         assert len(self._psk("hunter2", "node-a")) == 32, (
             "the Noise psk slot takes exactly 32 bytes")

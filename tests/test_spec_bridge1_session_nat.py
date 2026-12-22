@@ -25,6 +25,7 @@ Pinned here, via hivescope's NAT-aware assertions:
     "default" session, while a non-admin's "default" is isolated per
     connection (``assert_session_id_natted(..., admin=True)``).
 """
+import pytest
 from ovos_bus_client.message import Message
 from ovos_bus_client.session import Session
 
@@ -68,6 +69,8 @@ class TestPerMessageSessionNAT:
     """BRIDGE-1 §4 — the id is namespaced by the connection; the contents are
     not touched."""
 
+    @pytest.mark.clause(
+        "BRIDGE-1/4/1e3f", "BRIDGE-1/4/ed34", "BRIDGE-1/4/c7bf.1", "BRIDGE-1/4/c7bf.2")
     def test_declared_session_id_is_natted_and_contents_preserved(self):
         b = _bridge()
         try:
@@ -114,6 +117,7 @@ class TestContentsMergedOverBaseline:
     the master's own defaults for the missing fields instead of keeping the
     satellite's real values."""
 
+    @pytest.mark.clause("BRIDGE-1/4/3f0b.1", "BRIDGE-1/4/3f0b.2")
     def test_a_thin_message_keeps_the_hello_baseline(self):
         b = _bridge()
         try:
@@ -146,6 +150,7 @@ class TestAdminExemption:
     non-admin's "default" is namespaced like any other declared id and can
     never reach that reserved session."""
 
+    @pytest.mark.clause("POLICY-1/4.1/da63")
     def test_admin_declared_id_is_stamped_raw(self):
         b = _bridge(is_admin=True)
         try:

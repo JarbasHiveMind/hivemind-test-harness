@@ -77,6 +77,7 @@ class TestBroadcastFromAdminSatellite:
 class TestBroadcastFromNonAdmin:
     """TS-BC-02 — non-admin satellite BROADCAST is rejected."""
 
+    @pytest.mark.clause("MSG-1/5.1/383a", "NODE-1/3.3/4dd3")
     def test_non_admin_broadcast_triggers_illegal(self, star_topology):
         b = star_topology
         m0 = b.get_master("M0")

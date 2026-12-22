@@ -129,6 +129,7 @@ class TestBackendDeclineSignals:
         ([None], "a first yielded None"),
         (NotImplementedError("no NL backend here"), "NotImplementedError"),
     ])
+    @pytest.mark.clause("AGENT-1/3.0/ae4a", "AGENT-1/5/56c1", "AGENT-1/5/3aa8", "NODE-1/5/16c0.1")
     def test_a_decline_at_the_top_of_the_chain_yields_no_answer(self, script, label):
         """Combined with §5: a declining node with no upstream is the only node
         allowed to answer at all, and it MUST say ``no_answer`` rather than
@@ -153,6 +154,7 @@ class TestBackendDeclineSignals:
         finally:
             b.stop_all()
 
+    @pytest.mark.clause("AGENT-1/3.0/96e5")
     def test_a_none_after_a_chunk_is_not_a_decline(self):
         """AGENT-1 §3.0 — 'MUST NOT read a later ``None`` as a decline.'
 
@@ -185,6 +187,7 @@ class TestOnlyTheTopOfTheChainReportsNoAnswer:
     verdicts for one query id.
     """
 
+    @pytest.mark.clause("AGENT-1/5/1a0d", "NODE-1/5/16c0.2")
     def test_a_relay_escalates_instead_of_reporting_no_answer(self):
         m_agent = ScriptedAgent().set_script([None])
         r_agent = ScriptedAgent().set_script([None])
