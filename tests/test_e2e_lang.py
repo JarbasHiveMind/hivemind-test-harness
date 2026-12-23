@@ -10,6 +10,8 @@ Test IDs
 TS-LANG-01 through TS-LANG-05
 """
 
+from uuid import uuid4
+
 import pytest
 from ovos_bus_client.message import Message
 from ovos_spec_tools import SpecMessage
@@ -144,8 +146,9 @@ class TestLangMismatch:
         agent.clear()
         s0 = b.get_satellite("S0")
 
+        session_id = str(uuid4())
         cap = open_capture(agent)
-        s0.send(make_utterance("hallo welt", HELLO_PIPELINE, s0.shim.session_id,
+        s0.send(make_utterance("hallo welt", HELLO_PIPELINE, session_id,
                                 lang="de-DE"))
         messages = cap.wait(timeout=15)
 
@@ -153,7 +156,7 @@ class TestLangMismatch:
         assert intent_matched(messages, SKILL_HELLO) is None, (
             f"German utterance should not match English intent.\nCaptured: {[m.msg_type for m in messages]}"
         )
-        assert utterance_ended(messages), (
+        assert utterance_ended(messages, session_id), (
             f"Utterance did not reach the end of the hub pipeline.\nCaptured: {[m.msg_type for m in messages]}"
         )
 
@@ -163,15 +166,16 @@ class TestLangMismatch:
         agent.clear()
         s0 = b.get_satellite("S0")
 
+        session_id = str(uuid4())
         cap = open_capture(agent)
-        s0.send(make_utterance("bonjour le monde", HELLO_PIPELINE, s0.shim.session_id,
+        s0.send(make_utterance("bonjour le monde", HELLO_PIPELINE, session_id,
                                 lang="fr-FR"))
         messages = cap.wait(timeout=15)
 
         assert intent_matched(messages, SKILL_HELLO) is None, (
             f"French utterance should not match English intent.\nCaptured: {[m.msg_type for m in messages]}"
         )
-        assert utterance_ended(messages), (
+        assert utterance_ended(messages, session_id), (
             f"Utterance did not reach the end of the hub pipeline.\nCaptured: {[m.msg_type for m in messages]}"
         )
 

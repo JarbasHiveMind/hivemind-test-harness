@@ -48,7 +48,6 @@ def run_negative_test(request, monkeypatch):
     return run
 
 
-@pytest.mark.xfail(strict=True, reason="hivemind-test-harness#87")
 @pytest.mark.parametrize("end_type", ["ovos.utterance.handled", "ovos.intent.unmatched"])
 @pytest.mark.parametrize("end_session", [
     pytest.param(lambda satellite, declared: f"ns:{uuid.uuid4()}", id="other-satellite"),
