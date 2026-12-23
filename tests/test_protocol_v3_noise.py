@@ -364,6 +364,16 @@ def test_wrong_password_fails_fast(hub, monkeypatch):
     assert "Noise session established" not in hub.core_log()
 
 
+@pytest.mark.xfail(strict=True, raises=ConnectionRefusedError,
+                   reason="hivemind-test-harness#103")
+def test_wrong_password_with_the_shortest_reconnect_delay(hub, monkeypatch):
+    """The client multiplies its reconnect delay by 0.5 to 1.5. With the
+    shortest delay the server refuses the access key before the retries end."""
+    monkeypatch.setattr("hivemind_bus_client.client.random.uniform",
+                        lambda low, high: low)
+    test_wrong_password_fails_fast(hub, monkeypatch)
+
+
 # ---------------------------------------------------------------------------
 # 3. weak password refused at ingestion, accepted with the override flag
 # ---------------------------------------------------------------------------
