@@ -367,6 +367,7 @@ def test_wrong_password_fails_fast(hub, monkeypatch):
 # ---------------------------------------------------------------------------
 # 3. weak password refused at ingestion, accepted with the override flag
 # ---------------------------------------------------------------------------
+@pytest.mark.clause("CRYPTO-1/3.4/b8ca")
 def test_weak_password_refused_at_ingestion(hub):
     r = hub.add_client("weak_reject", WEAK_KEY, WEAK_PW, check=False)
     assert r.returncode != 0, "weak password should be refused at add-client"
@@ -428,6 +429,7 @@ def test_max_protocol_version_advertised(hub):
 # ---------------------------------------------------------------------------
 # 5b. Noise handshake patterns (CRYPTO-1 §3.4.2)
 # ---------------------------------------------------------------------------
+@pytest.mark.clause("CRYPTO-1/3.2/2e4b.2", "CRYPTO-1/3.2/1b07")
 def test_default_pattern_is_xxpsk2(hub):
     """CRYPTO-1 §3.4.2 — XXpsk2 is the mandatory default. A client whose static
     key the server has not pinned is offered XXpsk2 and nothing else."""
@@ -437,6 +439,7 @@ def test_default_pattern_is_xxpsk2(hub):
     assert payload["noise"]["patterns"] == ["XXpsk2"], payload
 
 
+@pytest.mark.clause("CRYPTO-1/3.2/f98c", "CRYPTO-1/3.2/4582", "CRYPTO-1/3.2/2e4b.1")
 def test_kkpsk0_negotiated_on_reconnect(hub, monkeypatch):
     """CRYPTO-1 §3.4.2 — once both peers hold each other's static keys, KKpsk0
     SHOULD be the negotiated pattern on reconnection. The client names the
