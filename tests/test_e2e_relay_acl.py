@@ -11,7 +11,6 @@ TS-RACL-01 through TS-RACL-05
 """
 
 import pytest
-from ovos_bus_client.message import Message
 from ovos_spec_tools import SpecMessage
 
 from hivescope.topology import TopologyBuilder
@@ -21,7 +20,7 @@ from tests.conftest import (
     VOICE_TYPES,
     make_ovoscope_agent,
     SKILL_HELLO, SKILL_DATETIME, SKILL_FALLBACK,
-    skill_missing, make_utterance, intent_matched,
+    skill_missing, make_utterance, intent_matched, utterance_ended,
     wait_for_skill_intents,
 )
 
@@ -29,11 +28,6 @@ from tests.conftest import (
 # handlers run serially after that, so the repo-wide 30s default is far too
 # tight for this module.
 pytestmark = pytest.mark.timeout(300)
-
-RELAY_NO_ANSWER = pytest.mark.xfail(
-    strict=True,
-    reason="#85: a positive case through the relay gets no answer",
-)
 
 DEFAULT_PIPELINE = [
     "ovos-adapt-pipeline-plugin-high",
@@ -75,7 +69,8 @@ def relay_skill_blacklist_topology(relay_acl_agent):
         b.add_master("M0", agent_protocol=relay_acl_agent)
         # R1 connects to M0 with hello-world blacklisted
         r1_master = b.add_relay("R1", upstream=b.get_master("M0"),
-                                    skill_blacklist=[SKILL_HELLO]).listener
+                                    skill_blacklist=[SKILL_HELLO],
+                                    allowed_types=VOICE_TYPES).listener
         b.add_satellite("S0", upstream=r1_master,
                          allowed_types=VOICE_TYPES)
         b.start_all()
@@ -90,7 +85,8 @@ def relay_leaf_blacklist_topology(relay_acl_agent):
     b = TopologyBuilder()
     try:
         b.add_master("M0", agent_protocol=relay_acl_agent)
-        r1_master = b.add_relay("R1", upstream=b.get_master("M0")).listener
+        r1_master = b.add_relay("R1", upstream=b.get_master("M0"),
+                                allowed_types=VOICE_TYPES).listener
         b.add_satellite("S0", upstream=r1_master,
                          skill_blacklist=[SKILL_DATETIME],
                          allowed_types=VOICE_TYPES)
@@ -115,12 +111,13 @@ class TestRelayBlacklistPropagation:
         s0.send(make_utterance("hello world", DEFAULT_PIPELINE, s0.shim.session_id))
         messages = cap.wait(timeout=15)
 
-        # hello-world should be blocked at the relay level
+        assert utterance_ended(messages), (
+            f"The utterance did not reach the end of the pipeline.\nCaptured: {[m.msg_type for m in messages]}"
+        )
         assert intent_matched(messages, SKILL_HELLO) is None, (
             f"Blacklisted skill at relay level should not execute.\nCaptured: {[m.msg_type for m in messages]}"
         )
 
-    @RELAY_NO_ANSWER
     def test_non_blacklisted_skill_through_relay(self, relay_skill_blacklist_topology):
         """TS-RACL-02 — date-time not blacklisted at relay; still works for S0."""
         b, agent = relay_skill_blacklist_topology
@@ -131,8 +128,7 @@ class TestRelayBlacklistPropagation:
         s0.send(make_utterance("what time is it", DEFAULT_PIPELINE, s0.shim.session_id))
         messages = cap.wait(timeout=15)
 
-        speak = next((m for m in messages if m.msg_type == SpecMessage.SPEAK), None)
-        assert speak is not None, (
+        assert intent_matched(messages, SKILL_DATETIME) is not None, (
             f"Non-blacklisted skill should work through relay.\n"
             f"Captured: {[m.msg_type for m in messages]}"
         )
@@ -153,18 +149,13 @@ class TestLeafBlacklistAtRelay:
         s0.send(make_utterance("what time is it", DEFAULT_PIPELINE, s0.shim.session_id))
         messages = cap.wait(timeout=15)
 
-        # Date-time should be blocked for S0
-        speaks = [m for m in messages if m.msg_type == SpecMessage.SPEAK]
-        # Should get fallback or intent failure, not date-time response
-        if speaks:
-            # If there's a speak, it should be from fallback, not date-time
-            for s in speaks:
-                meta = s.data.get("meta", {})
-                assert meta.get("skill") != SKILL_DATETIME, (
-                    "Date-time skill should be blacklisted for S0"
-                )
+        assert utterance_ended(messages), (
+            f"The utterance did not reach the end of the pipeline.\nCaptured: {[m.msg_type for m in messages]}"
+        )
+        assert intent_matched(messages, SKILL_DATETIME) is None, (
+            f"Date-time skill should be blacklisted for S0.\nCaptured: {[m.msg_type for m in messages]}"
+        )
 
-    @RELAY_NO_ANSWER
     def test_non_blacklisted_skill_at_leaf(self, relay_leaf_blacklist_topology):
         """TS-RACL-04 — hello-world not blacklisted for S0; works normally."""
         b, agent = relay_leaf_blacklist_topology
@@ -179,12 +170,13 @@ class TestLeafBlacklistAtRelay:
             f"Hello-world should work for S0.\nCaptured: {[m.msg_type for m in messages]}"
         )
 
-    @RELAY_NO_ANSWER
     def test_response_routes_through_relay(self, relay_leaf_blacklist_topology):
         """TS-RACL-05 — speak routes back through relay to leaf satellite."""
         b, agent = relay_leaf_blacklist_topology
         agent.clear()
         s0 = b.get_satellite("S0")
+        # an earlier cell's speak must not satisfy the wait below
+        s0.recorder.clear()
 
         from tests.conftest import wait_for_satellite_message
 
