@@ -1,12 +1,12 @@
 """
-Protocol v3 (Noise XXpsk2) end-to-end tests against a REAL hivemind-core hub.
+Protocol v3 (Noise XXpsk2) end-to-end tests against a real hivemind-core server.
 
-Unlike the rest of the harness (which drives the protocol in-process through
-hivescope's shim), the v3 Noise handshake cannot be exercised in-process: the
-shim completes only the legacy v2 password/RSA handshake, and ``noise_transport``
-is never set. So this module boots a real ``hivemind-core listen`` subprocess
-(plus a real ``ovos-messagebus`` for its agent backend) and connects a real
-``HiveMessageBusClient`` over a TCP websocket, asserting on the wire that:
+hivescope runs the same Noise handshake in process. This module covers what
+needs a real process and a real socket: the console scripts, the configuration
+and identity files on disk, the stored key pins, and the close reason. It boots
+a ``hivemind-core listen`` subprocess (plus an ``ovos-messagebus`` for its agent
+backend), connects a ``HiveMessageBusClient`` over a TCP websocket, and asserts
+that:
 
   * the Noise ``XXpsk2`` session is negotiated (``client.noise_transport`` set),
     not a legacy-v2 fallback;
