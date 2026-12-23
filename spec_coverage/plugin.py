@@ -24,6 +24,10 @@ def pytest_configure(config):
         config.pluginmanager.register(Results(config), "clause-results")
 
 
+def names_a_defect(xfail):
+    return xfail.kwargs.get("strict") and ISSUE.search(xfail.kwargs.get("reason", ""))
+
+
 def pytest_itemcollected(item):
     marks = list(item.iter_markers("clause"))
     if not marks:
@@ -36,7 +40,7 @@ def pytest_itemcollected(item):
                 "Its text changed, or the id is wrong: read spec_coverage/clauses.tsv "
                 "and review the test.")
     for mark in item.iter_markers("xfail"):
-        if not (mark.kwargs.get("strict") and ISSUE.search(mark.kwargs.get("reason", ""))):
+        if not names_a_defect(mark):
             raise pytest.UsageError(
                 f"{item.nodeid}: the xfail of a test with a clause mark needs strict=True "
                 'and reason="<repo>#<n>: ..."')
@@ -49,26 +53,36 @@ class Results:
         self.path = Path(config.getoption("--clause-results"))
         self.rows = {}
 
+    def pytest_deselected(self, items):
+        for item in items:
+            if item.get_closest_marker("clause"):
+                self.rows[item.nodeid] = ("deselected", "")
+
     def pytest_collection_finish(self, session):
         for item in session.items:
             if item.get_closest_marker("clause"):
                 self.rows[item.nodeid] = ("not run", "")
 
     @pytest.hookimpl(hookwrapper=True)
-    def pytest_runtest_makereport(self, call):
+    def pytest_runtest_makereport(self, item, call):
         outcome = yield
-        # pytest.xfail() stops the test before its assertions.
-        outcome.get_result().called_xfail = (
-            call.excinfo is not None and call.excinfo.errisinstance(pytest.xfail.Exception))
+        # pytest.xfail() stops the test before its assertions. A mark that the
+        # test adds to itself passes no check at the collection.
+        outcome.get_result().accepted_xfail = (
+            all(map(names_a_defect, item.iter_markers("xfail")))
+            and not (call.excinfo and call.excinfo.errisinstance(pytest.xfail.Exception)))
 
     def pytest_runtest_logreport(self, report):
         if report.nodeid not in self.rows:
+            return
+        # A subtest reports under the id of its test, before the test passes.
+        if self.rows[report.nodeid][0] in ("failed", "skipped") and not report.failed:
             return
         reason = getattr(report, "wasxfail", None)
         if report.failed:
             self.rows[report.nodeid] = ("failed", "")
         elif report.skipped and (reason is None or report.when != "call"
-                                 or report.called_xfail):
+                                 or not report.accepted_xfail):
             self.rows[report.nodeid] = ("skipped", "")
         elif report.when == "call":
             self.rows[report.nodeid] = (("passed", "") if reason is None else

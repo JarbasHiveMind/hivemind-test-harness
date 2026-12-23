@@ -39,6 +39,7 @@ pinning and on the KKpsk0 pattern (CRYPTO-1 §3.2, §3.5) need two connections o
 one client, and ``test_protocol_v3_noise.py`` runs them against a real
 ``hivemind-core`` process.
 """
+import copy
 import re
 import time
 import uuid
@@ -1067,7 +1068,6 @@ class TestNoisePrologueBinding:
         from hivemind_bus_client.noise import build_prologue
         return build_prologue(self.HELLO, params, self.PROTOCOL_NAME)
 
-    @pytest.mark.clause("CRYPTO-1/3.1/5ecf", "CRYPTO-1/3.1/5eb1", "CRYPTO-1/3.2/1b07")
     def test_matching_prologue_completes_the_handshake(self, tmp_path):
         """CRYPTO-1 §3.4.3 — the untampered case must succeed, so the abort
         below is proof of tamper detection and not of a broken handshake."""
@@ -1603,6 +1603,10 @@ class TestRelayDoesNotOpenAForwardedIntercom:
                 sign_RSA(load_RSA_key(s0.identity.private_key), ciphertext)).decode(),
         }
 
+        # hivescope hands the message object itself from node to node, so only a
+        # copy shows what the relay changed.
+        sent = copy.deepcopy(envelope)
+
         # Observe the envelope as the TOP master sees it, after the relay hop.
         seen = []
         original_handler = m0.hm_protocol.handle_intercom_message
@@ -1619,7 +1623,7 @@ class TestRelayDoesNotOpenAForwardedIntercom:
 
         poll_until(lambda: seen, timeout=3,
                    message="the relay never forwarded the INTERCOM upstream")
-        assert seen[0] == envelope, (
+        assert seen[0] == sent, (
             "a relay must forward an INTERCOM envelope untouched — the "
             "ciphertext/signature reaching the target were rewritten"
         )

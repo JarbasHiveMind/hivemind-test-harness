@@ -13,8 +13,8 @@ always changes it. A sentence with several keywords gives one clause for each,
 The "Conformance" section of each spec repeats the body and is left out.
 ``--check`` writes nothing and fails when the committed list differs from the
 specs, at the recorded commit if no other is given. ``--text`` prints the
-sentence of each clause. The architecture repository is private, so the list
-holds no text, and CI cannot run this script.
+sentence of each clause. The list holds no text: the specifications are public,
+and ``--text`` reads them.
 """
 import argparse
 import hashlib

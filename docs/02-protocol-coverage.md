@@ -9,8 +9,8 @@ The [ten specifications](https://github.com/JarbasHiveMind/architecture) of
 HiveMind hold the requirements of the protocol. `spec_coverage/clauses.tsv`
 lists each sentence with a MUST or SHOULD keyword, and the commit of
 `architecture` that the list comes from. A sentence with two keywords gives
-two clauses. The repository of the specifications is private, so the list holds
-the id and the level of a clause, not its text.
+two clauses. The list holds the id and the level of a clause, not its text:
+`extract.py --text` prints the sentences from a clone of `architecture`.
 
 An id looks like `CRYPTO-1/3.4/1a78`: the specification, the section and a hash
 of the sentence. An edit in another sentence does not move an id. An edit in the
@@ -57,8 +57,8 @@ A marked test for a known defect needs
 
 | Job | Red when |
 |---|---|
-| `spec-coverage-lint` | a clause has no mark and no line; a clause has both; a mark or a line names an unknown id; a test of the gate fails |
-| `spec-coverage` | a marked test ran in no job, was skipped in every job, or failed |
+| `spec-coverage-lint` | a clause has no mark and no line; a clause has both; a mark or a line names an unknown id; two marked tests have one name; the clause list differs from the specifications; a test of the gate fails |
+| `spec-coverage` | a marked test, or one parameter or subtest of it, ran in no job, was skipped or deselected in every job, or failed |
 | `spec-elsewhere` (nightly) | a test of an `elsewhere` line is gone |
 
 Each test job writes the outcome of its marked tests to a file, with
@@ -68,10 +68,11 @@ test, but it cannot tell whether the CI of the other repository skips it.
 
 ### Update the clause list
 
-CI cannot read the private repository, so do this with a clone of it when a
-specification changes:
+`spec-coverage-lint` compares the list with the `dev` branch of `architecture`.
+When a specification changes, the job is red until the list follows:
 
 ```bash
+git clone https://github.com/JarbasHiveMind/architecture <clone of architecture>
 python spec_coverage/extract.py <clone of architecture> origin/dev --check  # show the changes
 python spec_coverage/extract.py <clone of architecture> origin/dev          # write the list
 python spec_coverage/extract.py <clone of architecture> --text              # read the sentences

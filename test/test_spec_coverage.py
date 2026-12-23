@@ -118,6 +118,23 @@ def test_a_mark_outside_a_decorator_is_red(run):
     assert "put the clause mark on a test function or a test class" in err
 
 
+def test_two_marked_tests_with_one_name_are_red(run):
+    second = SOURCE.replace("import pytest\n", "")
+    code, _, err = run(source=SOURCE + second,
+                       results={"a": ["test_psk[1]\tpassed\t", "test_psk[2]\tpassed\t"]})
+    assert code == 1
+    assert "test_psk: a second test with this name, so the first never runs" in err
+
+
+def test_a_case_that_every_job_deselects_is_red(run):
+    rows = ["test_psk[1]\tpassed\t", "test_psk[2]\tdeselected\t"]
+    code, _, err = run(results={"a": rows, "b": rows})
+    assert code == 1
+    assert "test_psk[2]: has a clause mark, and its outcome is deselected" in err
+    code, _, _ = run(results={"a": rows, "b": ["test_psk[2]\tpassed\t"]})
+    assert code == 0
+
+
 def test_the_repository_itself_is_consistent(capsys):
     with pytest.raises(SystemExit) as stop:
         gate.main([])
@@ -127,10 +144,10 @@ def test_the_repository_itself_is_consistent(capsys):
 @pytest.fixture
 def outcomes(pytester):
     """The outcomes that the plugin writes for a marked test with this body."""
-    def outcomes(source):
+    def outcomes(source, *args):
         pytester.makepyfile(source)
         result = pytester.runpytest_subprocess(
-            "-p", "spec_coverage.plugin", "--clause-results=out/r.tsv", "-p", "no:cacheprovider")
+            "-p", "spec_coverage.plugin", "--clause-results=out/r.tsv", "-p", "no:cacheprovider", *args)
         rows = pytester.path / "out" / "r.tsv"
         return result, ([line.split("\t")[1:] for line in rows.read_text().splitlines()]
                         if rows.exists() else [])
@@ -153,6 +170,8 @@ def importable(monkeypatch):
     ("@pytest.mark.xfail(strict=True, reason='x#1: broken')", "assert 0", ["xfailed", "x#1: broken"]),
     ("@pytest.mark.xfail(strict=True, reason='x#1: broken')", "pass", ["failed", ""]),
     ("@pytest.mark.xfail(strict=True, run=False, reason='x#1')", "assert 0", ["skipped", ""]),
+    ("", "request.applymarker(pytest.mark.xfail(reason='x#1')); assert 0", ["skipped", ""]),
+    ("", "request.applymarker(pytest.mark.xfail(reason='broken')); assert 0", ["skipped", ""]),
 ])
 def test_only_a_test_body_that_ran_counts(outcomes, decorators, body, expected):
     _, rows = outcomes(f'''
@@ -160,10 +179,42 @@ import pytest
 
 {decorators}
 @pytest.mark.clause("{PSK}")
-def test_it():
+def test_it(request):
     {body}
 ''')
     assert rows == [expected]
+
+
+def test_a_deselected_case_is_in_the_results(outcomes):
+    _, rows = outcomes(f'''
+import pytest
+
+@pytest.mark.clause("{PSK}")
+@pytest.mark.parametrize("n", [1, pytest.param(2, marks=pytest.mark.slow)])
+def test_it(n):
+    pass
+''', "-m", "not slow")
+    assert sorted(rows) == [["deselected", ""], ["passed", ""]]
+
+
+@pytest.mark.parametrize("body, expected", [
+    ("pass", "passed"),
+    ("self.skipTest('no dep')", "skipped"),
+    ("self.assertEqual(n, 1)", "failed"),
+])
+def test_a_subtest_that_did_not_pass_counts(outcomes, body, expected):
+    _, rows = outcomes(f'''
+import unittest
+import pytest
+
+class TestIt(unittest.TestCase):
+    @pytest.mark.clause("{PSK}")
+    def test_it(self):
+        for n in (1, 2):
+            with self.subTest(n=n):
+                {body}
+''')
+    assert rows == [[expected, ""]]
 
 
 @pytest.mark.parametrize("decorators, message", [

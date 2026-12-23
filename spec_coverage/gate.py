@@ -96,6 +96,8 @@ def read_marks(tests, clauses, errors):
             if isinstance(child, ast.ClassDef):
                 visit(child, file, name, ids)
             elif ids and child.name.startswith("test"):
+                if name in marks:
+                    errors.append(f"{name}: a second test with this name, so the first never runs")
                 marks[name] |= ids
 
     for file in sorted(tests.rglob("test_*.py")):

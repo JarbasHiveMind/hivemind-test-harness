@@ -260,6 +260,7 @@ class TestTheServerOffersOnlyTheNoiseHandshake:
     Noise patterns and suites, and no field that offers a way around them.
     """
 
+    @pytest.mark.clause("CRYPTO-1/3.1/5ecf", "CRYPTO-1/3.1/5eb1", "CRYPTO-1/3.2/1b07")
     def test_the_parameter_set_offers_noise_and_no_alternative(self):
         master = MasterNode.create("M0")
         satellite = SatelliteNode.create("S0")

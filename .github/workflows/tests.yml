@@ -422,6 +422,11 @@ jobs:
       shell: bash  # with pipefail, so that the exit code of the gate counts
       run: python3 spec_coverage/gate.py --gaps | tee -a "$GITHUB_STEP_SUMMARY"
 
+    - name: Check the clause list against the specifications
+      run: |
+        git clone --quiet https://github.com/JarbasHiveMind/architecture "$RUNNER_TEMP/architecture"
+        python3 spec_coverage/extract.py "$RUNNER_TEMP/architecture" origin/dev --check
+
     - name: Test the gate and the shard lists
       run: |
         uv venv --python 3.11
