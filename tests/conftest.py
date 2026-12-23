@@ -517,8 +517,9 @@ def utterance_ended(messages: list, session_id: str) -> bool:
     `session_id` is the id that the utterance declared. Declare a new id for
     each utterance: with the id of the satellite, the late end of an earlier
     utterance of that satellite matches too. On the bus the id has one
-    namespace prefix for each connection that the utterance crossed
-    (HIVEMIND-BRIDGE-1 §4), so only its last part is compared.
+    namespace prefix for each connection without administrative standing that
+    the utterance crossed (HIVEMIND-BRIDGE-1 §4, §4.1), so only its last part
+    is compared.
     """
     for m in messages:
         if m.msg_type not in ("ovos.intent.unmatched", "ovos.utterance.handled"):

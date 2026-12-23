@@ -1,8 +1,8 @@
 """A negative check needs the end of its own utterance (#87).
 
 Each test below runs one negative end-to-end test against a stub: the
-satellite sends its utterance, and the capture returns one end message whose
-session the case selects.
+satellite sends its utterance, and the capture returns one message whose type
+and session the case selects.
 """
 import importlib
 import uuid
@@ -23,13 +23,13 @@ NEGATIVE_TESTS = [
 
 @pytest.fixture(params=NEGATIVE_TESTS, ids=lambda case: case[2])
 def run_negative_test(request, monkeypatch):
-    """Run the negative test with one end message in its capture."""
+    """Run the negative test with one message in its capture."""
     module_name, class_name, test_name = request.param
     if module_name == "test_e2e_lang":
         pytest.importorskip("ovos_workshop", reason="needs the ovos extra")
     module = importlib.import_module(f"tests.{module_name}")
 
-    def run(end_type, end_session):
+    def run(msg_type, end_session):
         sent = []
         satellite = SimpleNamespace(
             shim=SimpleNamespace(session_id=str(uuid.uuid4())), send=sent.append)
@@ -39,7 +39,7 @@ def run_negative_test(request, monkeypatch):
         def wait(timeout):
             declared = sent[0].context["session"]["session_id"]
             session_id = end_session(satellite.shim.session_id, declared)
-            return [Message(end_type, {}, {"session": {"session_id": session_id}})]
+            return [Message(msg_type, {}, {"session": {"session_id": session_id}})]
 
         monkeypatch.setattr(module, "open_capture",
                             lambda agent: SimpleNamespace(wait=wait))
@@ -56,6 +56,13 @@ def run_negative_test(request, monkeypatch):
 def test_end_of_another_utterance_fails(run_negative_test, end_type, end_session):
     with pytest.raises(AssertionError, match="reach the end of the"):
         run_negative_test(end_type, end_session)
+
+
+def test_own_utterance_without_an_end_fails(run_negative_test):
+    """The utterance itself carries the declared session, but is not its end."""
+    with pytest.raises(AssertionError, match="reach the end of the"):
+        run_negative_test("recognizer_loop:utterance",
+                          lambda satellite, declared: f"ns:{declared}")
 
 
 @pytest.mark.parametrize("end_type", ["ovos.utterance.handled", "ovos.intent.unmatched"])
