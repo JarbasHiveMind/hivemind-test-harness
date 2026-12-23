@@ -25,6 +25,8 @@ from hivemind_bus_client.noise import (
     start_noise_handshake,
 )
 
+from hivemind_plugin_manager.database import Client
+
 import hivemind_core.protocol as protocol_module
 from hivemind_core.protocol import HiveMindClientConnection, HiveMindListenerProtocol
 
@@ -37,14 +39,12 @@ WRONG_PSK = bytes(32)
 PASSWORD = "site-password"
 
 
-class _Row:
-    def __init__(self):
-        self.metadata = None
-
-
 class _Db:
-    def __init__(self, row):
-        self.row = row
+    """One row for each access key, each with the same metadata."""
+
+    def __init__(self):
+        self.metadata = {}
+        self.rows = []
 
     def __enter__(self):
         return self
@@ -53,10 +53,17 @@ class _Db:
         return False
 
     def get_client_by_api_key(self, key):
-        return self.row
+        for row in self.rows:
+            if row.api_key == key:
+                return row
+        self.rows.append(Client(len(self.rows), key, metadata=dict(self.metadata)))
+        return self.rows[-1]
+
+    def refresh(self, client_id):
+        return self.rows[client_id]
 
     def update_item(self, user):
-        pass
+        self.rows[user.client_id] = user
 
 
 class _Clock:
@@ -148,9 +155,9 @@ def cell(monkeypatch):
     monkeypatch.setattr(
         HiveMindListenerProtocol, "_pin_client_noise_key", lambda self, client, pubkey: None
     )
-    row = _Row()
-    proto = HiveMindListenerProtocol(agent_protocol=MagicMock(), db=_Db(row))
-    row.metadata = {
+    db = _Db()
+    proto = HiveMindListenerProtocol(agent_protocol=MagicMock(), db=db)
+    db.metadata = {
         proto.NOISE_PSK_METADATA_KEY: PSK.hex(),
         proto.NOISE_PSK_BINDING_METADATA_KEY: proto._noise_psk_binding(
             PASSWORD.encode("utf-8")
@@ -160,8 +167,6 @@ def cell(monkeypatch):
 
 
 @pytest.mark.clause("CRYPTO-1/3.4/7188", "CRYPTO-1/3.4/c5e7")
-@pytest.mark.xfail(strict=True, raises=AssertionError,
-                   reason="hivemind-test-harness#108")
 def test_key_is_refused_after_five_failures_until_the_window_passes(cell):
     for _ in range(5):
         client, completed = cell.attempt("key-a", "10.0.0.1", WRONG_PSK)
@@ -187,8 +192,6 @@ def test_key_is_refused_after_five_failures_until_the_window_passes(cell):
 
 
 @pytest.mark.clause("CRYPTO-1/3.4/7188", "CRYPTO-1/3.4/c5e7")
-@pytest.mark.xfail(strict=True, raises=AssertionError,
-                   reason="hivemind-test-harness#108")
 def test_ip_is_refused_after_twenty_failures(cell):
     for i in range(20):
         client, completed = cell.attempt(f"key-{i}", "10.0.0.9", WRONG_PSK)
