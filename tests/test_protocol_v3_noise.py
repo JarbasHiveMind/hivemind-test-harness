@@ -350,18 +350,30 @@ def test_v3_noise_handshake_and_encrypted_roundtrip(hub):
 def test_wrong_password_fails_fast(hub, monkeypatch):
     """The client is the side that detects the wrong password: the server's
     Noise message 2 is authenticated with the PSK, so the client cannot read it
-    and aborts. ``connect()`` then runs out of retries."""
+    and aborts. ``connect()`` then raises one of three errors: the retries ran
+    out, the server refused the access key after too many failed handshakes, or
+    the client named the wrong password."""
     hub.start_core()
     # LOG's loggers do not propagate, so caplog misses their records
     errors = []
     monkeypatch.setattr(LOG, "error", lambda msg, *a, **kw: errors.append(msg))
 
-    with pytest.raises(RuntimeError, match="timed out waiting for handshake"):
+    with pytest.raises((RuntimeError, ConnectionRefusedError),
+                       match="timed out waiting for handshake|"
+                             "too many failed handshakes|password is wrong"):
         _connect(hub, STRONG_KEY, "WRONG-passw0rd-Zzz!!", retries=2)
     # the timeout alone would also pass on a server that never answered
     assert ("aborting protocol v3 connection: Noise handshake authentication "
             "failure") in errors
     assert "Noise session established" not in hub.core_log()
+
+
+def test_wrong_password_with_the_shortest_reconnect_delay(hub, monkeypatch):
+    """The client multiplies its reconnect delay by 0.5 to 1.5. With the
+    shortest delay the server refuses the access key before the retries end."""
+    monkeypatch.setattr("hivemind_bus_client.client.random.uniform",
+                        lambda low, high: low)
+    test_wrong_password_fails_fast(hub, monkeypatch)
 
 
 # ---------------------------------------------------------------------------
