@@ -142,6 +142,7 @@ class TestForwardedTrafficSkipsThePolicyChain:
     both endpoints.
     """
 
+    @pytest.mark.clause("NODE-1/3.3/50e2")
     def test_a_relay_forwards_upstream_even_when_its_own_chain_denies_everything(
             self, relay_chain):
         b = relay_chain
@@ -167,6 +168,7 @@ class TestForwardedTrafficSkipsThePolicyChain:
                     "reached the node upstream")
         assert arrived
 
+    @pytest.mark.clause("POLICY-1/2.1/3066")
     def test_the_same_relay_does_review_traffic_addressed_to_it(self, relay_chain):
         """Control: the spy really is wired in. A plain BUS message is the
         relay's *own* inbound traffic and MUST go through the chain — so this
@@ -258,6 +260,7 @@ class TestTraversalDirectionIsNotWidened:
     reaches where it should; nothing pinned that it reaches nowhere else.
     """
 
+    @pytest.mark.clause("NODE-1/4/1c3c.1", "NODE-1/4/1c3c.2", "NODE-1/4/1c3c.3")
     def test_escalate_is_not_fanned_out_to_siblings(self, two_satellite_star):
         b = two_satellite_star
         m0 = b.get_master("M0")
@@ -281,6 +284,7 @@ class TestTraversalDirectionIsNotWidened:
             "NODE-1 §4: an ESCALATE was widened into a downstream fan-out; "
             f"the sibling received {[m.msg_type for m in sibling_got]}")
 
+    @pytest.mark.clause("NODE-1/4/1c3c.1", "NODE-1/4/1c3c.2", "NODE-1/4/1c3c.3")
     def test_a_relay_forwards_an_escalate_as_an_escalate(self, relay_chain):
         """The envelope type IS the traversal axis. A relay that re-wrapped an
         ESCALATE as a PROPAGATE would widen it one hop later, at a node that
@@ -319,6 +323,7 @@ class TestHelloIsNotRelayed:
     plant the anchor used to verify messages it did not send.
     """
 
+    @pytest.mark.clause("NODE-1/4/edbd")
     def test_a_leafs_hello_stops_at_its_own_master(self, relay_chain):
         b = relay_chain
         m0 = b.get_master("M0")

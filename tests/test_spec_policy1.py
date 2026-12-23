@@ -189,6 +189,7 @@ class TestMutationsAreAppliedBeforeTheNextPolicy:
     message that is not the one which reaches the bus.
     """
 
+    @pytest.mark.clause("POLICY-1/2/227e")
     def test_a_later_policy_sees_the_mutated_message(self):
         log = []
         mutator = RecordingPolicy("A", log,
@@ -202,6 +203,7 @@ class TestMutationsAreAppliedBeforeTheNextPolicy:
             "policy B reviewed a message that policy A's mutation had not yet "
             "been applied to")
 
+    @pytest.mark.clause("POLICY-1/2/227e")
     def test_a_replacement_message_is_what_the_later_policy_reviews(self):
         log = []
         replacement = Message("replaced", {"utterances": ["swapped"]}, {})
@@ -216,6 +218,7 @@ class TestMutationsAreAppliedBeforeTheNextPolicy:
             "a mutation that returns a replacement message must swap the "
             "message the rest of the chain reviews")
 
+    @pytest.mark.clause("POLICY-1/5/7cba", "POLICY-1/5/1691")
     def test_a_raising_mutation_denies_and_names_the_offender(self):
         """POLICY-1 §5 — 'any policy *or mutation* exception MUST become a
         deny naming the offender.' The raising-policy half is pinned in
@@ -326,6 +329,7 @@ class TestAdminFlagIsInformationalToTheRunner:
     the runner acting on it is the violation.
     """
 
+    @pytest.mark.clause("POLICY-1/2/40ca")
     def test_an_admin_client_still_runs_every_policy(self):
         log = []
         denier = RecordingPolicy("A", log,
@@ -384,6 +388,7 @@ class TestDenialPayloadShape:
     rather than leaving the shape to the implementation.
     """
 
+    @pytest.mark.clause("POLICY-1/3/ccf8", "POLICY-1/6/4606", "POLICY-1/6/0725")
     def test_a_message_denial_carries_denied_type_code_reason_and_data(self):
         DENIED = "speak:synth"
         b = TopologyBuilder()
@@ -459,6 +464,7 @@ class TestWhitelistIsNotWrittenIntoTheSession:
     bus.
     """
 
+    @pytest.mark.clause("POLICY-1/4/1042", "BRIDGE-1/5/085d")
     def test_no_session_field_carries_the_allowed_types_grant(self):
         ALLOWED = "recognizer_loop:utterance"
         b = TopologyBuilder()

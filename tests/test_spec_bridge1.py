@@ -22,6 +22,7 @@ Not pinned, and why — see the notes at the bottom of this file: BRIDGE-1 §6
 hold in the shipped code, so it is a conformance finding rather than something
 to pin.
 """
+import pytest
 from ovos_bus_client.message import Message
 
 from hivescope.topology import TopologyBuilder
@@ -94,6 +95,7 @@ class TestOnlyAuthorizedBoundaryOperationsTouchThePayload:
     the case the clause exists to forbid.
     """
 
+    @pytest.mark.clause("BRIDGE-1/3.2/9155.1", "BRIDGE-1/3.2/899c.1", "BRIDGE-1/3.2/899c.2")
     def test_the_server_sets_the_destination_on_an_injected_message(self):
         """§3.2 inbound: the server MUST set it, and the label is constrained.
 
@@ -137,6 +139,7 @@ class TestOnlyAuthorizedBoundaryOperationsTouchThePayload:
         finally:
             b.stop_all()
 
+    @pytest.mark.clause("BRIDGE-1/3.2/9155.2")
     def test_a_destination_the_peer_sent_is_discarded(self):
         """§3.2: 'MUST NOT honour a value the peer sent.'
 
@@ -162,6 +165,7 @@ class TestOnlyAuthorizedBoundaryOperationsTouchThePayload:
         finally:
             b.stop_all()
 
+    @pytest.mark.clause("BRIDGE-1/2/a3f6")
     def test_the_payload_data_is_forwarded_unchanged(self):
         """The opacity half of §2: the bridge is authorized to touch the
         *context*, never the message body."""

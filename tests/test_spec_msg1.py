@@ -102,6 +102,7 @@ class TestUnknownMsgTypeIsUnroutable:
             HiveMessage("no-such-hivemind-type",
                         payload=Message(UTTERANCE, {"utterances": ["boo"]}))
 
+    @pytest.mark.clause("MSG-1/2/0d32.1", "MSG-1/2/0d32.2", "MSG-1/3/a3fc.2")
     def test_a_frame_with_an_unknown_type_is_refused_before_the_payload_is_read(
             self, minimal_topology):
         """End-to-end: the master's own decoder refuses the frame, so the
@@ -170,6 +171,7 @@ class TestCanonicalWireStrings:
     """MSG-1 §3 — the canonical message-type strings, verbatim."""
 
     @pytest.mark.parametrize("name,wire", sorted(_CANONICAL_WIRE_STRINGS.items()))
+    @pytest.mark.clause("MSG-1/3/5bfa.1")
     def test_wire_string_is_frozen(self, name, wire):
         assert getattr(HiveMessageType, name).value == wire, (
             f"MSG-1 §3: '{wire}' is the canonical wire string for {name}; "
@@ -221,6 +223,7 @@ class TestSourcePeerIsStamped:
     unroutable and a loop undetectable.
     """
 
+    @pytest.mark.clause("MSG-1/5/3186")
     def test_forwarded_envelope_names_the_forwarding_node(self, two_satellite_star):
         b = two_satellite_star
         m0 = b.get_master("M0")
@@ -247,6 +250,7 @@ class TestHopTargetsDoNotGateDelivery:
     a network fault rather than a bug.
     """
 
+    @pytest.mark.clause("MSG-1/5.1/0e70")
     def test_sibling_still_receives_when_targets_names_nobody(self, two_satellite_star):
         b = two_satellite_star
         s0, s1 = b.get_satellite("S0"), b.get_satellite("S1")
@@ -295,6 +299,7 @@ class TestTargetSiteIdGatesDeliveryNotTravel:
     its destination but no longer knowing it had arrived.
     """
 
+    @pytest.mark.clause("MSG-1/5/2767", "MSG-1/5/41e4", "MSG-1/5/0d96")
     def test_site_targeted_message_crosses_a_relay_and_lands_only_at_its_site(
             self, site_chain):
         b = site_chain
@@ -382,6 +387,7 @@ class TestQueryCorrelationFields:
         satellite.shim.emitter.on(HiveMessageType.QUERY, got.append)
         return got
 
+    @pytest.mark.clause("MSG-1/5.2/82f6", "MSG-1/5.2/d908")
     def test_missing_correlation_fields_are_minted(self, minimal_topology):
         b = minimal_topology
         m0, s0 = b.get_master("M0"), b.get_satellite("S0")
@@ -402,6 +408,7 @@ class TestQueryCorrelationFields:
         # every chunk of one answer stream shares the minted id
         assert {a.metadata.get("query_id") for a in answers} == {meta["query_id"]}
 
+    @pytest.mark.clause("MSG-1/5.2/96d5.1", "MSG-1/5.2/96d5.2", "AGENT-1/4.1/d623")
     def test_supplied_correlation_fields_are_carried_unchanged(self, minimal_topology):
         b = minimal_topology
         m0, s0 = b.get_master("M0"), b.get_satellite("S0")
@@ -446,6 +453,7 @@ class TestAnswerRoutingFallback:
         msg.replace_route(route)
         return msg
 
+    @pytest.mark.clause("MSG-1/5.2/2140.1")
     def test_answer_walks_the_route_back_when_originator_is_not_connected(
             self, two_satellite_star):
         b = two_satellite_star

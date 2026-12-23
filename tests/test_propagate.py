@@ -81,6 +81,7 @@ class TestPropagateFanOut:
 class TestPropagateCannotPropagate:
     """TS-PROP-02 — satellite with can_propagate=False is rejected."""
 
+    @pytest.mark.clause("MSG-1/5.1/383a", "NODE-1/3.3/4dd3")
     def test_illegal_propagate_fires_callback(self):
         from hivescope.topology import TopologyBuilder
         b = TopologyBuilder()

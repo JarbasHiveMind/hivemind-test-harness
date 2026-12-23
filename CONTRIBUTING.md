@@ -36,6 +36,14 @@ deselected from PR CI to keep it fast; they run on the nightly schedule in
 `.github/workflows/nightly-slow.yml` instead. Mark a new stress/large-topology
 test `slow` if it takes noticeably longer than the rest of the suite.
 
+## Clauses of the specifications
+
+A test that proves a requirement of a HiveMind specification has
+`@pytest.mark.clause("<id>")`, with the id from `spec_coverage/clauses.tsv`. A
+clause without a test has a line in `spec_coverage/status.tsv`. Check both with
+`python spec_coverage/gate.py`. The rules are in
+[docs/02-protocol-coverage.md](docs/02-protocol-coverage.md).
+
 ## Scope
 
 This repo owns tests that span multiple HiveMind repositories, complex

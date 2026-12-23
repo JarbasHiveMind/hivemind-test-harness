@@ -52,6 +52,7 @@ class TestEscalateGoesUpstream:
 class TestEscalateRespectsCantEscalate:
     """TS-ESC-02 — satellite with can_escalate=False is rejected."""
 
+    @pytest.mark.clause("NODE-1/3.3/4dd3")
     def test_illegal_escalate_fires_callback(self):
         from hivescope.topology import TopologyBuilder
         b = TopologyBuilder()

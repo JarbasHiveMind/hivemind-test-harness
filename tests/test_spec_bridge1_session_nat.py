@@ -25,9 +25,10 @@ Pinned here, via hivescope's NAT-aware assertions:
     "default" session, while a non-admin's "default" is isolated per
     connection (``assert_session_id_natted(..., admin=True)``).
 """
+import pytest
 from ovos_bus_client.message import Message
-from ovos_bus_client.session import Session
 
+from hivemind_bus_client.message import HiveMessage, HiveMessageType
 from hivescope.topology import TopologyBuilder
 from hivescope.assertions import (
     assert_session_inbound_preserved,
@@ -60,6 +61,11 @@ def _send(b, declared_session):
                message=f"{ALLOWED} never reached the agent bus")
 
 
+def _hello(b, session):
+    """S0 says HELLO again with ``session``: the baseline of its connection."""
+    b.get_satellite("S0").send(HiveMessage(HiveMessageType.HELLO, {"session": session}))
+
+
 # ---------------------------------------------------------------------------
 # BRIDGE-1 §4 — per-message NAT of a non-admin's declared session_id
 # ---------------------------------------------------------------------------
@@ -68,15 +74,20 @@ class TestPerMessageSessionNAT:
     """BRIDGE-1 §4 — the id is namespaced by the connection; the contents are
     not touched."""
 
+    @pytest.mark.clause(
+        "BRIDGE-1/4/1e3f", "BRIDGE-1/4/ed34", "BRIDGE-1/4/c7bf.2")
     def test_declared_session_id_is_natted_and_contents_preserved(self):
         b = _bridge()
         try:
             s0, m0 = b.get_satellite("S0"), b.get_master("M0")
             declared = "caller-declared-id"
-            _send(b, {"session_id": declared, "lang": "pt-pt"})
+            contents = {"lang": "pt-pt", "site_id": "the-attic",
+                        "time_format": "half", "date_format": "DMY",
+                        "blacklisted_skills": ["skill-of-the-peer"]}
+            _send(b, {"session_id": declared, **contents})
 
             assert_session_id_natted(m0, s0, declared)
-            assert_session_inbound_preserved(m0, s0, {"lang": "pt-pt"})
+            assert_session_inbound_preserved(m0, s0, contents)
         finally:
             b.stop_all()
 
@@ -114,17 +125,14 @@ class TestContentsMergedOverBaseline:
     the master's own defaults for the missing fields instead of keeping the
     satellite's real values."""
 
+    @pytest.mark.clause("BRIDGE-1/4/3f0b.1", "BRIDGE-1/4/3f0b.2")
     def test_a_thin_message_keeps_the_hello_baseline(self):
         b = _bridge()
         try:
             s0, m0 = b.get_satellite("S0"), b.get_master("M0")
             declared = "the-session"
 
-            # Establish the HELLO baseline for this connection the way a real
-            # HELLO does: a full session, once, before any bus traffic.
-            conn = m0.hm_protocol.clients[s0.peer]
-            conn.sess = Session(session_id=declared, lang="pt-PT",
-                                 site_id="the-lab")
+            _hello(b, {"session_id": declared, "lang": "pt-PT", "site_id": "the-lab"})
 
             # A later thin message names the session but carries none of the
             # baseline fields.
@@ -132,6 +140,20 @@ class TestContentsMergedOverBaseline:
 
             assert_session_contents_merged_over_baseline(
                 m0, s0, {"lang": "pt-PT", "site_id": "the-lab"})
+        finally:
+            b.stop_all()
+
+    @pytest.mark.clause("BRIDGE-1/4/c7bf.1")
+    def test_a_declared_field_overlays_the_hello_baseline(self):
+        b = _bridge()
+        try:
+            s0, m0 = b.get_satellite("S0"), b.get_master("M0")
+            _hello(b, {"session_id": "the-session", "lang": "pt-PT", "site_id": "the-lab"})
+
+            _send(b, {"session_id": "the-session", "lang": "de-DE"})
+
+            assert_session_contents_merged_over_baseline(
+                m0, s0, {"lang": "de-DE", "site_id": "the-lab"})
         finally:
             b.stop_all()
 
@@ -146,6 +168,7 @@ class TestAdminExemption:
     non-admin's "default" is namespaced like any other declared id and can
     never reach that reserved session."""
 
+    @pytest.mark.clause("POLICY-1/4.1/da63")
     def test_admin_declared_id_is_stamped_raw(self):
         b = _bridge(is_admin=True)
         try:
@@ -153,6 +176,9 @@ class TestAdminExemption:
             _send(b, {"session_id": "default"})
 
             assert_session_id_natted(m0, s0, "default", admin=True)
+            delivered = m0.agent_protocol.last_injected(ALLOWED)
+            assert delivered is not None, "the policy chain denied an administrator"
+            assert delivered.context["session"]["session_id"] == "default"
         finally:
             b.stop_all()
 

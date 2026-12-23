@@ -15,7 +15,7 @@ Covered here (in-process, via the hivescope shim):
                               already names it (hivemind-core#162, >=4.10.3a1)
   * POLICY-1 §5             — fail-closed: a raising policy denies, never defaults open
   * POLICY-1 §4             — live whitelist mutation takes effect on the next message
-  * WIRE-1 §4.2             — reserved binary codes 8/11 (strict-xfail: reused)
+  * WIRE-1 §4.2             — reserved binary codes 8/11
   * CRYPTO-1 §5             — INTERCOM origin-signature verification (real
                               positive+negative pair: a genuinely RSA-signed
                               INTERCOM delivers its inner BUS; a forged signature
@@ -34,10 +34,12 @@ Covered here (in-process, via the hivescope shim):
                               ``backend_unavailable`` denial, never silence
   * MSG-1 §5                — ``target_site_id`` survives a relay hop unchanged
 
-The Noise-handshake MUSTs (CRYPTO-1 §3.4 identity pinning, KKpsk0 negotiation)
-cannot run in-process — the shim completes only the legacy v2 handshake — so they
-live in ``test_protocol_v3_noise.py`` against a real ``hivemind-core`` hub.
+The shim completes the real Noise handshake of protocol 3. The clauses on key
+pinning and on the KKpsk0 pattern (CRYPTO-1 §3.2, §3.5) need two connections of
+one client, and ``test_protocol_v3_noise.py`` runs them against a real
+``hivemind-core`` process.
 """
+import copy
 import re
 import time
 import uuid
@@ -209,6 +211,7 @@ class TestPolicyFailClosed:
     """POLICY-1 §5 — 'any error in a policy MUST be converted into a deny.'
     A raising policy must not default the message open."""
 
+    @pytest.mark.clause("POLICY-1/5/7cba")
     def test_raising_policy_denies_and_does_not_inject(self):
         from hivemind_plugin_manager.policy import PolicyPlugin
 
@@ -358,6 +361,7 @@ class TestReservedWireCodes:
     reserved, which the spec never said.
     """
 
+    @pytest.mark.clause("WIRE-1/4.2/231e")
     def test_retired_code_11_is_not_reassigned(self):
         from hivemind_bus_client.serialization import _INT2TYPE
         assert 11 not in _INT2TYPE, \
@@ -453,6 +457,7 @@ class TestIntercomSignatureVerification:
             message="verified INTERCOM did not deliver its inner BUS")
         m0.agent_protocol.assert_injected("recognizer_loop:utterance")
 
+    @pytest.mark.clause("CRYPTO-1/4/7384.1", "CRYPTO-1/4/7384.2")
     def test_forged_intercom_signature_rejected(self, minimal_topology):
         from poorman_handshake.asymmetric.utils import create_RSA_key
 
@@ -550,6 +555,7 @@ class TestLegacyHandshakeIsRefused:
         from poorman_handshake import PasswordHandShake
         return PasswordHandShake(password).generate_handshake()
 
+    @pytest.mark.clause("CRYPTO-1/3/b133")
     def test_a_legacy_password_handshake_is_refused(self, monkeypatch):
         master = MasterNode.create("M0")
         satellite = SatelliteNode.create("S0")
@@ -610,6 +616,7 @@ class TestPolicyChainUnavailableFailsClosed:
     re-test ``DenyAllPolicy`` and not the fallback being reached.
     """
 
+    @pytest.mark.clause("POLICY-1/5/8a99")
     def test_unbuildable_chain_denies_an_otherwise_allowed_message(self, monkeypatch):
         ALLOWED = "recognizer_loop:utterance"
 
@@ -666,6 +673,7 @@ class TestPeerCollisionSuffix:
     would need the shape assertion updated but not the behavioural one.
     """
 
+    @pytest.mark.clause("BRIDGE-1/3.1/467f")
     def test_colliding_peers_stay_independently_addressable(self, monkeypatch):
         _override_server_config(monkeypatch)
         b = TopologyBuilder()
@@ -736,6 +744,7 @@ class TestBackendUnavailable:
     real agent plugin reports a dead backend bus.
     """
 
+    @pytest.mark.clause("AGENT-1/3.1/9ab8.1", "AGENT-1/3.1/9ab8.2")
     def test_unreachable_backend_answers_with_backend_unavailable(self, monkeypatch):
         ALLOWED = "recognizer_loop:utterance"
         _override_server_config(monkeypatch)
@@ -786,6 +795,7 @@ class TestSiteIdSurvivesRelayHop:
     at the relay it crossed (the id was not rewritten to the relay's own site).
     """
 
+    @pytest.mark.clause("MSG-1/5/0d96")
     def test_site_targeted_propagate_is_delivered_beyond_the_relay(self, monkeypatch):
         TARGETED = "test.site.targeted"
         _override_server_config(monkeypatch)
@@ -871,6 +881,7 @@ class TestManualDiscovery:
         client._port = None
         return client
 
+    @pytest.mark.clause("DISCOVERY-1/2/2163")
     def test_manually_configured_address_is_used_as_the_connection_target(self):
         """DISCOVERY-1 §2.5 — a satellite MAY be configured with a server's
         address directly, bypassing automatic discovery entirely."""
@@ -953,6 +964,7 @@ class TestAnnouncementContents:
         from hivemind_presence.zero import ZeroConfAnnounce
         return ZeroConfAnnounce(host=cls.HOST, port=cls.PORT, name=cls.NAME).info
 
+    @pytest.mark.clause("DISCOVERY-1/3/9c10")
     def test_announcement_carries_a_reachable_address(self):
         """DISCOVERY-1 §3 — at minimum a network address."""
         import ipaddress
@@ -972,6 +984,7 @@ class TestAnnouncementContents:
         assert info.properties[b"name"].decode() == self.NAME, \
             "the announcement must carry the operator-chosen node name"
 
+    @pytest.mark.clause("DISCOVERY-1/3/a8a5")
     def test_announcement_carries_no_credential(self):
         """DISCOVERY-1 §3 — an announcement MUST NOT be relied upon to carry
         secrets; it is broadcast in the clear. Nothing usable as a credential
@@ -1113,6 +1126,7 @@ class TestNoiseTransportReplayResistance:
         _run_xxpsk2(node, server)
         return NoiseTransport(node), NoiseTransport(server)
 
+    @pytest.mark.clause("CRYPTO-1/3.5/7cd0.1")
     def test_replayed_frame_is_rejected(self, tmp_path):
         """CRYPTO-1 §3.4.5 — a captured genuine frame re-injected by an active
         attacker must not authenticate a second time."""
@@ -1126,6 +1140,7 @@ class TestNoiseTransportReplayResistance:
         with pytest.raises(NoiseTransportFailed):
             server.decrypt_frame(frame)
 
+    @pytest.mark.clause("CRYPTO-1/3.5/7cd0.1", "CRYPTO-1/3.5/7cd0.2")
     def test_out_of_order_frame_is_rejected_and_not_retried(self, tmp_path):
         """CRYPTO-1 §3.4.5 — a frame that fails at the current counter is
         rejected there; the receiver must not walk the nonce forward looking
@@ -1192,6 +1207,7 @@ class TestSessionCipherIntegrity:
                           payload=Message("test.event", {"ok": True}))
         return s0.shim.noise_transport.encrypt_frame(bus.serialize())
 
+    @pytest.mark.clause("CRYPTO-1/3.5/21a2")
     def test_message_with_a_broken_aead_tag_is_rejected(self):
         """CRYPTO-1 §3.5 — a receiver MUST reject any message whose
         authentication tag does not verify. The tag is the last 16 bytes of a
@@ -1209,6 +1225,7 @@ class TestSessionCipherIntegrity:
         finally:
             b.stop_all()
 
+    @pytest.mark.clause("CRYPTO-1/3.5/21a2")
     def test_tampered_ciphertext_is_rejected(self):
         """CRYPTO-1 §3.5 — integrity covers the body too: an edited ciphertext
         must not decode into a message the server then acts on."""
@@ -1221,6 +1238,7 @@ class TestSessionCipherIntegrity:
         finally:
             b.stop_all()
 
+    @pytest.mark.clause("CRYPTO-1/3.5/ee37.2")
     def test_unencrypted_message_is_dropped_when_crypto_is_required(self):
         """CRYPTO-1 §3.5 — the session is always encrypted: an unencrypted
         message received after the handshake MUST be dropped."""
@@ -1262,6 +1280,7 @@ class TestSessionCipherIntegrity:
         finally:
             b.stop_all()
 
+    @pytest.mark.clause("CRYPTO-1/3.5/ee37.2")
     def test_key_establishment_messages_are_refused_in_the_clear_after_split(self):
         """CRYPTO-1 §3.5 — HELLO and HANDSHAKE are exempt only BEFORE Split().
         After it, "a peer MUST reject any message that is not a valid Noise
@@ -1334,6 +1353,7 @@ class TestWireMessageTypeAssignment:
     decoder.
     """
 
+    @pytest.mark.clause("WIRE-1/4.2/161d")
     def test_assignment_matches_the_spec_table_exactly(self):
         """WIRE-1 §4.2 — every code 0-12 maps to the type the spec assigns it,
         and nothing else is assigned."""
@@ -1428,6 +1448,7 @@ class TestTofuPinIsNotMovedByALaterHello:
     def _seizing_hello(self, pubkey: str):
         return HiveMessage(HiveMessageType.HELLO, payload={"pubkey": pubkey})
 
+    @pytest.mark.clause("CRYPTO-1/4/e64c")
     def test_second_hello_with_a_different_key_keeps_the_original_pin(
             self, minimal_topology):
         from poorman_handshake.asymmetric.utils import create_RSA_key
@@ -1446,6 +1467,7 @@ class TestTofuPinIsNotMovedByALaterHello:
         assert m0.hm_protocol.trusted_pubkeys[conn.key] == pinned, \
             "a later HELLO must not move an existing TOFU pin (CRYPTO-1 §5)"
 
+    @pytest.mark.clause("CRYPTO-1/4/7384.1", "CRYPTO-1/4/7384.2")
     def test_intercom_signed_with_the_seizing_key_is_still_rejected(
             self, minimal_topology):
         """The pin must not merely survive in the dict — it must still be the
@@ -1497,6 +1519,7 @@ class TestIntercomRefusedWhenCryptoRequired:
         return HiveMessage(HiveMessageType.INTERCOM, payload=inner.as_dict,
                            target_pubkey=target_pubkey)
 
+    @pytest.mark.clause("CRYPTO-1/4/9694")
     def test_plaintext_intercom_is_dropped_when_crypto_is_required(
             self, minimal_topology):
         b = minimal_topology
@@ -1561,6 +1584,7 @@ class TestRelayDoesNotOpenAForwardedIntercom:
     instead of unwrapping, re-signing, or dropping it.
     """
 
+    @pytest.mark.clause("CRYPTO-1/4/c137.1", "MSG-1/4/e627.1")
     def test_relay_forwards_the_envelope_byte_for_byte(self, chain_topology):
         import pybase64
         from poorman_handshake.asymmetric.utils import encrypt_RSA, load_RSA_key, sign_RSA
@@ -1579,6 +1603,10 @@ class TestRelayDoesNotOpenAForwardedIntercom:
                 sign_RSA(load_RSA_key(s0.identity.private_key), ciphertext)).decode(),
         }
 
+        # hivescope hands the message object itself from node to node, so only a
+        # copy shows what the relay changed.
+        sent = copy.deepcopy(envelope)
+
         # Observe the envelope as the TOP master sees it, after the relay hop.
         seen = []
         original_handler = m0.hm_protocol.handle_intercom_message
@@ -1595,7 +1623,7 @@ class TestRelayDoesNotOpenAForwardedIntercom:
 
         poll_until(lambda: seen, timeout=3,
                    message="the relay never forwarded the INTERCOM upstream")
-        assert seen[0] == envelope, (
+        assert seen[0] == sent, (
             "a relay must forward an INTERCOM envelope untouched — the "
             "ciphertext/signature reaching the target were rewritten"
         )
@@ -1627,6 +1655,7 @@ class TestKeyEstablishmentMessageGate:
             assert conn.decode(frame).msg_type == msg_type, \
                 f"{msg_type} must be accepted in the clear before the session key"
 
+    @pytest.mark.clause("CRYPTO-1/3.5/ee37.1")
     def test_any_other_cleartext_frame_is_rejected_before_the_session_key(
             self, minimal_topology):
         import json
@@ -1697,6 +1726,7 @@ class TestBuiltinGatesAreNotRemovable:
         return hm_protocol._with_builtin_policies(
             PolicyChain(policies=list(policies), _optional=flags))
 
+    @pytest.mark.clause("POLICY-1/4/7c6c")
     def test_a_caller_supplied_chain_is_normalized_by_the_constructor(self):
         """The gate must survive the path an embedder actually uses: handing
         ``HiveMindListenerProtocol`` a ready-made chain. Normalizing only the
@@ -1770,6 +1800,7 @@ class TestEmptyWhitelistDeniesBinary:
     into the STT pipeline (hivemind-core#171).
     """
 
+    @pytest.mark.clause("POLICY-1/4/2561")
     def test_binary_payload_is_denied_for_an_empty_whitelist(self):
         from hivemind_bus_client.serialization import HiveMindBinaryPayloadType
 
@@ -1905,6 +1936,7 @@ class TestQueryStreamEnd:
                    message=f"no {msg_type} reached the originator; got "
                            f"{_response_msg_types(responses)}")
 
+    @pytest.mark.clause("NODE-1/5/618b", "AGENT-1/4.2/add1")
     def test_complete_is_sent_after_the_last_chunk(self, minimal_topology):
         b = minimal_topology
         _stub_agent_answer(b.get_master("M0"), ["four", "or maybe five"])
@@ -1928,6 +1960,7 @@ class TestQueryStreamEnd:
             poll_until(lambda: _response_msg_types(responses).count(
                 self.QUERY_COMPLETE) > 1, timeout=1.0)
 
+    @pytest.mark.clause("AGENT-1/4.2/53b9", "AGENT-1/5/3aa8", "NODE-1/5/16c0.1")
     def test_complete_is_not_sent_for_a_declined_query(self, minimal_topology):
         b = minimal_topology
         _stub_agent_answer(b.get_master("M0"), [])  # agent declines
@@ -1968,6 +2001,9 @@ class TestLoopedMessagesAreStillDeliveredLocally:
         return [{"source": node.identity.public_key,
                  "targets": [node.identity.public_key]}]
 
+    @pytest.mark.clause(
+        "MSG-1/5.1/6865", "MSG-1/5.1/87f4.1", "MSG-1/5.1/87f4.2", "NODE-1/3.4/418b.2",
+        "NODE-1/3.4/a720")
     def test_looped_escalate_is_delivered_locally_but_not_forwarded_upstream(
             self, chain_topology):
         b = chain_topology
@@ -1995,6 +2031,9 @@ class TestLoopedMessagesAreStillDeliveredLocally:
         assert m0_escalated == [], \
             "a looped ESCALATE must not be re-forwarded upstream (MSG-1 §5)"
 
+    @pytest.mark.clause(
+        "MSG-1/5.1/6865", "MSG-1/5.1/87f4.1", "MSG-1/5.1/87f4.2", "NODE-1/3.4/418b.2",
+        "NODE-1/3.4/a720")
     def test_looped_cascade_is_answered_locally_but_not_fanned_out(self):
         b = TopologyBuilder()
         try:

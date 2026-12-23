@@ -158,9 +158,11 @@ addopts = "--strict-markers"
 # tests/ holds sibling helper modules (``_load``) that the load scenarios
 # import directly; without this they are only importable when pytest happens
 # to have inserted their directory via rootdir inference.
-pythonpath = ["tests"]
+# "." makes the spec_coverage plugin importable (tests/conftest.py loads it).
+pythonpath = ["tests", "."]
 markers = [
     "slow: tests that spin up large topologies (deselect with -m 'not slow')",
+    "clause(id, ...): the test proves these clauses of spec_coverage/clauses.tsv",
 ]
 
 [tool.uv]

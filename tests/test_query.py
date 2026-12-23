@@ -159,6 +159,7 @@ class TestQueryEscalateOnTimeout:
         assert resp.metadata.get("is_response") is True
         assert resp.metadata.get("query_id") == query_id
 
+    @pytest.mark.clause("NODE-1/5/16c0.2", "AGENT-1/5/1a0d")
     def test_query_escalates_through_relay(self, chain_topology):
         """QUERY from S0 → R1 (no answer) → M0 (has answer) → back to S0."""
         b = chain_topology
@@ -193,6 +194,7 @@ class TestQueryEscalateOnTimeout:
 class TestQueryACLDenied:
     """TS-QUERY-04 — can_escalate=False disconnects client."""
 
+    @pytest.mark.clause("NODE-1/4/ded6")
     def test_query_acl_denied(self):
         b = TopologyBuilder()
         try:

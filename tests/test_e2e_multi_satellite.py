@@ -82,6 +82,7 @@ def star_skill_topology():
 class TestResponseIsolation:
     """TS-MS-01 — responses route only to originator."""
 
+    @pytest.mark.clause("AGENT-1/3.2/488d", "AGENT-1/3.2/f61d", "BRIDGE-1/3.2/cadc")
     def test_response_routed_to_originator_only(self, star_skill_topology):
         """TS-MS-01 — S0 sends utterance; only S0 gets speak, not S1/S2."""
         b, agent = star_skill_topology

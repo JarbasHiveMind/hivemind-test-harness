@@ -12,6 +12,9 @@ jobs:
     strategy:
       matrix:
         python-version: ["3.10", "3.11"]
+    env:
+      # The spec-coverage job reads these files. See spec_coverage/gate.py.
+      PYTEST_ADDOPTS: --clause-results=clause-results/harness-${{ matrix.python-version }}.tsv
 
     steps:
     - uses: actions/checkout@v7
@@ -65,6 +68,15 @@ jobs:
           --ignore=tests/test_topology_plots.py \
           --ignore=tests/test_protocol_v3_noise.py
 
+    - name: Upload the clause results
+      if: ${{ !cancelled() }}
+      uses: actions/upload-artifact@v7
+      with:
+        name: clause-results-harness-${{ matrix.python-version }}
+        path: clause-results/
+        if-no-files-found: ignore
+        overwrite: true
+
   ovos-e2e:
     # Live OVOS skill-execution layer: routes real utterances through HiveMind
     # into a MiniCroft (ovoscope) and asserts OVOS skill behaviour. Needs the
@@ -83,6 +95,9 @@ jobs:
     # 360-minute GitHub default hides a hang for hours; 90 minutes leaves room
     # for one slow boot without letting a hang burn the runner.
     timeout-minutes: 90
+    env:
+      # The spec-coverage job reads these files. See spec_coverage/gate.py.
+      PYTEST_ADDOPTS: --clause-results=clause-results/ovos-e2e-${{ matrix.shard }}.tsv
 
     steps:
     - uses: actions/checkout@v7
@@ -181,6 +196,15 @@ jobs:
         .venv/bin/python -m pytest $FILES \
           -p no:ovoscope --timeout=300 -v --tb=short -m "not slow"
 
+    - name: Upload the clause results
+      if: ${{ !cancelled() }}
+      uses: actions/upload-artifact@v7
+      with:
+        name: clause-results-ovos-e2e-${{ matrix.shard }}
+        path: clause-results/
+        if-no-files-found: ignore
+        overwrite: true
+
   # Embedded interop, REQUIRED. Every embedded module guards its imports with
   # pytest.importorskip("hivemind.client" / "hivemind.crypto"), so without the
   # MicroPython client checkout the whole file skips cleanly instead of erroring
@@ -189,6 +213,9 @@ jobs:
   embedded-tests:
     runs-on: ubuntu-latest
     needs: harness-tests
+    env:
+      # The spec-coverage job reads these files. See spec_coverage/gate.py.
+      PYTEST_ADDOPTS: --clause-results=clause-results/embedded.tsv
 
     steps:
     - uses: actions/checkout@v7
@@ -231,6 +258,15 @@ jobs:
         fi
         exit "$rc"
 
+    - name: Upload the clause results
+      if: ${{ !cancelled() }}
+      uses: actions/upload-artifact@v7
+      with:
+        name: clause-results-embedded
+        path: clause-results/
+        if-no-files-found: ignore
+        overwrite: true
+
   # The MicroPython client repo is PRIVATE, so CI's default GITHUB_TOKEN cannot
   # check it out and these two modules cannot actually exercise the client.
   # Best-effort until the repo is public or a cross-repo PAT is added; the
@@ -239,6 +275,9 @@ jobs:
     runs-on: ubuntu-latest
     needs: harness-tests
     continue-on-error: true
+    env:
+      # The spec-coverage job reads these files. See spec_coverage/gate.py.
+      PYTEST_ADDOPTS: --clause-results=clause-results/micropython.tsv
 
     steps:
     - uses: actions/checkout@v7
@@ -289,9 +328,21 @@ jobs:
       run: |
         echo "::warning title=MicroPython E2E tests did not run::Could not check out JarbasHiveMind/hivemind-micropython-client. The repo is private; add a HIVEMIND_PAT secret with read access, or make the repo public, to get this coverage."
 
+    - name: Upload the clause results
+      if: ${{ !cancelled() }}
+      uses: actions/upload-artifact@v7
+      with:
+        name: clause-results-micropython
+        path: clause-results/
+        if-no-files-found: ignore
+        overwrite: true
+
   js-e2e:
     runs-on: ubuntu-latest
     needs: harness-tests
+    env:
+      # The spec-coverage job reads these files. See spec_coverage/gate.py.
+      PYTEST_ADDOPTS: --clause-results=clause-results/js-e2e.tsv
 
     steps:
     - uses: actions/checkout@v7
@@ -345,3 +396,70 @@ jobs:
         HIVEMIND_JS_PATH: ${{ github.workspace }}/hivemind-js-src/static/js/hivemind.js
       run: |
         .venv/bin/python -m pytest tests/test_js_e2e.py -v --tb=short
+
+    - name: Upload the clause results
+      if: ${{ !cancelled() }}
+      uses: actions/upload-artifact@v7
+      with:
+        name: clause-results-js-e2e
+        path: clause-results/
+        if-no-files-found: ignore
+        overwrite: true
+
+  spec-coverage-lint:
+    # The marks, the status file and the gate itself, with no HiveMind installed.
+    runs-on: ubuntu-latest
+
+    steps:
+    - uses: actions/checkout@v7
+      with:
+        persist-credentials: false
+
+    - name: Install uv
+      uses: astral-sh/setup-uv@v10.1.0
+      with:
+        version: "latest"
+
+    - name: Check the marks and the status file
+      shell: bash  # with pipefail, so that the exit code of the gate counts
+      run: python3 spec_coverage/gate.py --gaps | tee -a "$GITHUB_STEP_SUMMARY"
+
+    # The first line of clauses.tsv names the commit of the specifications.
+    # spec-drift.yml compares the list with their dev branch.
+    - name: Clone the specifications
+      run: |
+        git clone --quiet https://github.com/JarbasHiveMind/architecture "$RUNNER_TEMP/architecture" || {
+          echo "::error title=No answer from GitHub::Could not clone JarbasHiveMind/architecture. This says nothing about the clause list: run the job again."
+          exit 1
+        }
+
+    - name: Check the clause list against the commit that it names
+      run: python3 spec_coverage/extract.py "$RUNNER_TEMP/architecture" --check
+
+    - name: Test the gate and the shard lists
+      run: |
+        uv venv --python 3.11
+        uv pip install --prerelease=allow pytest pytest-timeout
+        .venv/bin/python -m pytest test/ -v --tb=short
+
+  spec-coverage:
+    # Joins the results of all test jobs: each test with a clause mark must run
+    # in one of them. A job that was skipped or cancelled leaves its tests out,
+    # and that is red here.
+    runs-on: ubuntu-latest
+    needs: [harness-tests, ovos-e2e, embedded-tests, micropython-e2e, js-e2e]
+    if: ${{ !cancelled() }}
+
+    steps:
+    - uses: actions/checkout@v7
+      with:
+        persist-credentials: false
+
+    - uses: actions/download-artifact@v8
+      with:
+        pattern: clause-results-*
+        path: clause-results
+
+    - name: Check that each marked test ran
+      shell: bash  # with pipefail, so that the exit code of the gate counts
+      run: python3 spec_coverage/gate.py clause-results | tee -a "$GITHUB_STEP_SUMMARY"

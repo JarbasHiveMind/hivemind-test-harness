@@ -106,7 +106,7 @@ def poll():
 # The in-process simulator (nodes, fixtures, assertions, scenarios) lives in
 # hivescope. Register its pytest fixtures (topology, master_node, satellite_node,
 # admin_satellite, restricted_satellite) so they are available repo-wide.
-pytest_plugins = ["hivescope.pytest_fixtures"]
+pytest_plugins = ["hivescope.pytest_fixtures", "spec_coverage.plugin"]
 
 # Standard satellite→master voice/audio message types a normal satellite is
 # granted. hivemind-core is deny-by-default / whitelist-only: a satellite that
