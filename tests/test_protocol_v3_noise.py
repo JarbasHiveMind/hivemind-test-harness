@@ -1,34 +1,34 @@
 """
-Protocol v3 (Noise XXpsk2) end-to-end tests against a REAL hivemind-core hub.
+Protocol v3 (Noise XXpsk2) end-to-end tests against a real hivemind-core server.
 
-Unlike the rest of the harness (which drives the protocol in-process through
-hivescope's shim), the v3 Noise handshake cannot be exercised in-process: the
-shim completes only the legacy v2 password/RSA handshake, and ``noise_transport``
-is never set. So this module boots a real ``hivemind-core listen`` subprocess
-(plus a real ``ovos-messagebus`` for its agent backend) and connects a real
-``HiveMessageBusClient`` over a TCP websocket, asserting on the wire that:
+hivescope runs the same Noise handshake in process. This module covers what
+needs a real process and a real socket: the console scripts, the configuration
+and identity files on disk, the stored key pins, and the close reason. It boots
+a ``hivemind-core listen`` subprocess (plus an ``ovos-messagebus`` for its agent
+backend), connects a ``HiveMessageBusClient`` over a TCP websocket, and asserts
+that:
 
   * the Noise ``XXpsk2`` session is negotiated (``client.noise_transport`` set),
     not a legacy-v2 fallback;
   * a bus message round-trips through the encrypted channel;
-  * a wrong password fails the handshake fast (no session);
+  * a wrong password fails the Noise authentication (no session);
   * a low-entropy password is refused at ``add-client`` ingestion and accepted
     only with ``--allow-weak-password``;
   * the runtime password-strength backstop refuses a weak DB password by
     default;
-  * ``min_protocol_version`` (default 2) rejects a client that can offer only
-    the legacy pre-handshake (v0/v1) protocol;
+  * the server advertises protocol v3, and only ``XXpsk2`` to a client whose
+    static key it has not pinned;
+  * a reconnection between peers that pinned each other negotiates ``KKpsk0``;
+  * a server static key that contradicts the pinned one is refused;
   * ``derive-psk`` reproduces ``poorman_handshake.noise.derive_psk`` for the
     constrained-device provisioning path.
 
-The whole module SKIPS cleanly when the ``hivemind-core`` / ``ovos-messagebus``
-console scripts (the ``ovos`` extra) are not installed, so it never reds a
-minimal ``build_tests`` environment.
+The tests need the ``hivemind-core`` and ``ovos-messagebus`` console scripts (the
+``ovos`` extra) on ``PATH``. Without them the tests skip on a developer machine
+and fail in CI, where a skip would hide that the module never runs.
 """
 import json
-import logging
 import os
-import re
 import shutil
 import signal
 import socket
@@ -39,27 +39,24 @@ from pathlib import Path
 import pytest
 
 from hivemind_bus_client.client import HiveMessageBusClient
+from hivemind_bus_client.identity import NodeIdentity
 from hivemind_bus_client.message import HiveMessage, HiveMessageType
 
 from tests.conftest import free_port
 from ovos_bus_client.message import Message
+from ovos_utils.log import LOG
 
 # ---------------------------------------------------------------------------
-# module-level skip guard
+# console scripts
 # ---------------------------------------------------------------------------
 _CORE_BIN = shutil.which("hivemind-core")
 _MB_BIN = shutil.which("ovos-messagebus")
 
-# Booting a real hub subprocess + completing the Noise handshake takes well
-# over the harness-wide 30s default, so each test gets a generous timeout.
-pytestmark = [
-    pytest.mark.skipif(
-        not (_CORE_BIN and _MB_BIN),
-        reason="needs the hivemind-core + ovos-messagebus console scripts "
-               "(install the harness 'ovos' extra) to boot a real hub",
-    ),
-    pytest.mark.timeout(180),
-]
+# Booting a real server subprocess + completing the Noise handshake takes well
+# over the harness-wide 30s default. The limit leaves room for two full
+# PORT_TIMEOUT waits, so a slow boot fails with the process log and not here.
+PORT_TIMEOUT = 120
+pytestmark = pytest.mark.timeout(400)
 
 STRONG_KEY = "Rur7lZma4H4uraQ6qHgWH3lg"
 STRONG_PW = "Corr3ct-Horse!Batt3ry_v3xx"
@@ -70,9 +67,11 @@ WEAK_PW = "1234"
 # ---------------------------------------------------------------------------
 # helpers
 # ---------------------------------------------------------------------------
-def _wait_port(port: int, host: str = "127.0.0.1", timeout: float = 25) -> bool:
+def _wait_port(port: int, proc: subprocess.Popen, host: str = "127.0.0.1",
+               timeout: float = PORT_TIMEOUT) -> bool:
+    """Wait until ``proc`` listens on ``port``; False if it exits or times out."""
     end = time.time() + timeout
-    while time.time() < end:
+    while time.time() < end and proc.poll() is None:
         s = socket.socket()
         s.settimeout(0.3)
         try:
@@ -148,24 +147,13 @@ class Hub:
     def allow_msg(self, msg_type, node_id):
         return self.cli("allow-msg", msg_type, str(node_id))
 
-    def set_config(self, **kw):
-        # server.json is created lazily on first CLI call; ensure it exists
-        if not self.server_json.exists():
-            self.cli("print-config")
-        assert self.server_json.exists(), (
-            f"hivemind-core print-config did not create {self.server_json}")
-        cfg = json.loads(self.server_json.read_text())
-        cfg.update(kw)
-        self.server_json.write_text(json.dumps(cfg, indent=2))
-
     def _apply_dynamic_ports(self):
-        """Point the hub's server.json at this instance's dynamic ports.
+        """Point server.json at this instance's dynamic ports.
 
         Sets the websocket listener to ``ws_port`` and the ovos-agent backend
         connection to ``mb_port``, and drops the default hivemind-http listener
         (its fixed 5679 would be a second hardcoded-port collision under
-        ``-n auto`` and no test exercises it). Reads-modifies-writes so any
-        keys a test already set via ``set_config`` are preserved.
+        ``-n auto`` and no test exercises it).
         """
         if not self.server_json.exists():
             self.cli("print-config")
@@ -191,14 +179,14 @@ class Hub:
         self.mb = subprocess.Popen(
             [_MB_BIN], env=self.env,
             stdout=self._mb_log_fh, stderr=subprocess.STDOUT)
-        # The caller (the fixture) owns stopping this hub, so a failure to bind
+        # The caller (the fixture) owns stopping the process, so a failure to bind
         # must NOT leave the process behind — see the fixture's try/finally.
-        assert _wait_port(self.mb_port), \
-            f"ovos-messagebus never bound {self.mb_port}"
+        assert _wait_port(self.mb_port, self.mb), (
+            f"ovos-messagebus never bound {self.mb_port} "
+            f"(exit code {self.mb.poll()}):\n"
+            + (self.root / "mb.log").read_text())
 
     def start_core(self, extra_env=None, logname="core.log"):
-        # Fold the dynamic ports into server.json just before launch, on top of
-        # whatever a test set via set_config.
         self._apply_dynamic_ports()
         env = dict(self.env)
         if extra_env:
@@ -208,6 +196,10 @@ class Hub:
         self.core = subprocess.Popen(
             [_CORE_BIN, "listen"], env=env,
             stdout=self._core_log_fh, stderr=subprocess.STDOUT)
+        assert _wait_port(self.ws_port, self.core), (
+            f"hivemind-core never bound {self.ws_port} "
+            f"(exit code {self.core.poll()}):\n" + self.core_log())
+        time.sleep(1)
 
     def core_log(self) -> str:
         try:
@@ -239,10 +231,15 @@ class Hub:
 
 @pytest.fixture
 def hub(tmp_path, monkeypatch):
-    # Ports are allocated dynamically per Hub (see Hub.__init__), so there is no
-    # fixed-port contention to skip on: the test runs whenever the console
-    # scripts are installed (the module-level skipif is the only gate).
-    #
+    # Ports are allocated dynamically (see Hub.__init__), so there is no
+    # fixed-port contention to skip on: a missing console script is the only gate.
+    if not (_CORE_BIN and _MB_BIN):
+        reason = ("needs the hivemind-core + ovos-messagebus console scripts "
+                  "(the harness 'ovos' extra) on PATH")
+        if os.environ.get("CI"):
+            pytest.fail(reason)
+        pytest.skip(reason)
+
     # Isolate the CLIENT's identity + Noise pin store per test. hivemind-core
     # pins the server's Noise static key under its node_id (``master:0.0.0.0``);
     # a stale pin from a prior run against a differently-keyed local hub would
@@ -282,11 +279,22 @@ def _clear_noise_pins(client):
         pass
 
 
+def _client(hub, key, password, **kw):
+    return HiveMessageBusClient(identity=NodeIdentity(app_name="v3-noise-e2e"),
+                                key=key, password=password,
+                                host="127.0.0.1", port=hub.ws_port, **kw)
+
+
 def _connect(hub, key, password, retries=4, **kw):
-    c = HiveMessageBusClient(key=key, password=password,
-                             host="127.0.0.1", port=hub.ws_port, **kw)
+    c = _client(hub, key, password, **kw)
     _clear_noise_pins(c)
-    c.connect(site_id="e2e", handshake_max_retries=retries)
+    try:
+        c.connect(site_id="e2e", handshake_max_retries=retries)
+    except Exception:
+        # the reconnect worker outlives a failed connect() and would keep
+        # dialling this port, and logging, during the tests that follow
+        c.close()
+        raise
     return c
 
 
@@ -294,10 +302,7 @@ def _connect(hub, key, password, retries=4, **kw):
 # 1. happy path — XXpsk2 handshake + encrypted bus round-trip
 # ---------------------------------------------------------------------------
 def test_v3_noise_handshake_and_encrypted_roundtrip(hub):
-    hub.set_config(min_protocol_version=2)
     hub.start_core()
-    assert _wait_port(hub.ws_port), f"hivemind-core never bound {hub.ws_port}:\n" + hub.core_log()
-    time.sleep(1)
 
     from ovos_bus_client import MessageBusClient as OVOSBus
     ob = None
@@ -340,16 +345,22 @@ def test_v3_noise_handshake_and_encrypted_roundtrip(hub):
 
 
 # ---------------------------------------------------------------------------
-# 2. wrong password — handshake fails fast, no session
+# 2. wrong password — the Noise authentication fails, no session
 # ---------------------------------------------------------------------------
-def test_wrong_password_fails_fast(hub):
-    hub.set_config(min_protocol_version=2)
+def test_wrong_password_fails_fast(hub, monkeypatch):
+    """The client is the side that detects the wrong password: the server's
+    Noise message 2 is authenticated with the PSK, so the client cannot read it
+    and aborts. ``connect()`` then runs out of retries."""
     hub.start_core()
-    assert _wait_port(hub.ws_port)
-    time.sleep(1)
+    # LOG's loggers do not propagate, so caplog misses their records
+    errors = []
+    monkeypatch.setattr(LOG, "error", lambda msg, *a, **kw: errors.append(msg))
 
-    with pytest.raises(Exception):
+    with pytest.raises(RuntimeError, match="timed out waiting for handshake"):
         _connect(hub, STRONG_KEY, "WRONG-passw0rd-Zzz!!", retries=2)
+    # the timeout alone would also pass on a server that never answered
+    assert ("aborting protocol v3 connection: Noise handshake authentication "
+            "failure") in errors
     assert "Noise session established" not in hub.core_log()
 
 
@@ -370,48 +381,26 @@ def test_weak_password_accepted_with_flag(hub):
 # ---------------------------------------------------------------------------
 # 4. runtime backstop — a weak DB password is refused at handshake by default
 # ---------------------------------------------------------------------------
-def test_runtime_backstop_refuses_weak_db_password(hub):
+def test_runtime_backstop_refuses_weak_db_password(hub, monkeypatch):
     hub.add_client("weak_rt", WEAK_KEY, WEAK_PW, allow_weak=True)
     hub.allow_msg("recognizer_loop:utterance", 2)
-    hub.set_config(min_protocol_version=2)
     hub.start_core()
-    assert _wait_port(hub.ws_port)
-    time.sleep(1)
 
-    # the client must also be allowed to build a weak-password handshake locally
-    os.environ["HIVEMIND_DISABLE_PASSWORD_STRENGTH_CHECK"] = "1"
-    try:
-        refused = False
-        try:
-            c = _connect(hub, WEAK_KEY, WEAK_PW, retries=1)
-            refused = c.noise_transport is None
-            try:
-                c.close()
-            except Exception:
-                pass
-        except Exception:
-            refused = True
-    finally:
-        os.environ.pop("HIVEMIND_DISABLE_PASSWORD_STRENGTH_CHECK", None)
-    assert refused, "runtime backstop should refuse a weak DB password by default"
+    # only the client, started after the server, may use a weak password: the
+    # refusal must be the close reason that the server sends
+    monkeypatch.setenv("HIVEMIND_DISABLE_PASSWORD_STRENGTH_CHECK", "1")
+    with pytest.raises(ConnectionRefusedError,
+                       match="password below strength policy"):
+        _connect(hub, WEAK_KEY, WEAK_PW, retries=4)
+    assert "Noise session established" not in hub.core_log()
 
 
 # ---------------------------------------------------------------------------
-# 5. min_protocol_version — the hub advertises the configured floor
-#
-# NOTE (honest limitation): the *rejection* branch (min_version > max_version)
-# cannot be exercised with the published stack. ``add-client`` always assigns a
-# password (auto-generating a strong one when none is passed), so the server
-# always builds a PasswordHandShake for the client and computes max_version = 3
-# (v3-capable). And ``HiveMessageBusClient`` refuses to construct without a
-# password. So no published client/CLI combination can present a genuine
-# v0/v1 (password-less) connection for the floor to reject. What we CAN assert
-# on the wire is that the hub advertises the configured floor in its HANDSHAKE
-# parameter message — the value a client uses to decide whether to proceed.
+# 5. the handshake parameters that the server advertises
 # ---------------------------------------------------------------------------
-def _read_advertised_handshake(hub, timeout=10):
-    """Open a raw websocket, read HELLO+HANDSHAKE param frames, return the
-    HANDSHAKE payload dict the hub advertises (before any crypto)."""
+def _read_advertised_handshake(hub, timeout=30):
+    """Open a raw websocket and return the payload of the HANDSHAKE parameter
+    frame that the server sends before any crypto."""
     import pybase64
     from websocket import create_connection
     ua = "HiveMessageBusClientV0.0.1"
@@ -419,184 +408,101 @@ def _read_advertised_handshake(hub, timeout=10):
     ws = create_connection(f"ws://127.0.0.1:{hub.ws_port}?authorization={auth}",
                            timeout=timeout)
     try:
-        end = time.time() + timeout
-        while time.time() < end:
-            frame = ws.recv()
-            if isinstance(frame, bytes):
-                continue
-            msg = json.loads(frame)
-            payload = msg.get("payload") or {}
-            if "min_protocol_version" in payload:
-                return payload
-        raise AssertionError("hub never advertised a HANDSHAKE param frame")
+        hello, handshake = json.loads(ws.recv()), json.loads(ws.recv())
     finally:
         ws.close()
+    assert hello["msg_type"] == HiveMessageType.HELLO, hello
+    assert handshake["msg_type"] == HiveMessageType.HANDSHAKE, handshake
+    return handshake["payload"]
 
 
-def test_min_protocol_version_advertised(hub):
-    hub.set_config(min_protocol_version=2)
+def test_max_protocol_version_advertised(hub):
     hub.start_core(logname="core5.log")
-    assert _wait_port(hub.ws_port)
-    time.sleep(1)
 
     payload = _read_advertised_handshake(hub)
-    assert payload["min_protocol_version"] == 2, payload
-    # a normal (password) client is v3-capable, so the hub offers up to v3
     assert payload["max_protocol_version"] == 3, payload
-    assert payload.get("noise"), "hub should advertise Noise patterns/suites at v3"
+    # v3 is the only protocol, so there is no floor to advertise
+    assert "min_protocol_version" not in payload, payload
 
 
 # ---------------------------------------------------------------------------
 # 5b. Noise handshake patterns (CRYPTO-1 §3.4.2)
 # ---------------------------------------------------------------------------
 def test_default_pattern_is_xxpsk2(hub):
-    """CRYPTO-1 §3.4.2 — XXpsk2 is the mandatory default. A fresh (un-pinned)
-    client is offered exactly XXpsk2 as the preferred pattern (KKpsk0 is only
-    offered once the client's static key has been pinned by a prior handshake)."""
-    hub.set_config(min_protocol_version=2)
+    """CRYPTO-1 §3.4.2 — XXpsk2 is the mandatory default. A client whose static
+    key the server has not pinned is offered XXpsk2 and nothing else."""
     hub.start_core(logname="core_xx.log")
-    assert _wait_port(hub.ws_port)
-    time.sleep(1)
 
     payload = _read_advertised_handshake(hub)
-    patterns = (payload.get("noise") or {}).get("patterns") or []
-    assert "XXpsk2" in patterns, f"XXpsk2 must be advertised, got {patterns}"
-    assert patterns[0] == "XXpsk2", \
-        f"XXpsk2 must be the preferred (first) pattern for an un-pinned client, got {patterns}"
-    assert "KKpsk0" not in patterns, \
-        "KKpsk0 must NOT be offered to a client whose static key is not yet pinned"
+    assert payload["noise"]["patterns"] == ["XXpsk2"], payload
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="the negotiated Noise pattern is not observable through the harness: "
-           "hivemind-core logs only 'Noise session established' without the "
-           "pattern name and HiveMessageBusClient exposes no selected-pattern "
-           "attribute, so KKpsk0 preference on reconnection (CRYPTO-1 §3.4.2) "
-           "cannot be asserted on the wire.",
-)
-def test_kkpsk0_negotiated_on_reconnect(hub):
+def test_kkpsk0_negotiated_on_reconnect(hub, monkeypatch):
     """CRYPTO-1 §3.4.2 — once both peers hold each other's static keys, KKpsk0
-    SHOULD be the negotiated pattern on reconnection. Encoded here so it flips
-    to a pass the moment the negotiated pattern becomes observable."""
-    hub.set_config(min_protocol_version=2)
+    SHOULD be the negotiated pattern on reconnection. The client names the
+    pattern in the first Noise frame that it sends."""
+    def connect_and_get_pattern(client):
+        patterns, emit = [], client.emit
+
+        def record(message, *args, **kwargs):
+            if message.msg_type == HiveMessageType.HANDSHAKE:
+                patterns.append(message.payload["noise"].get("pattern"))
+            return emit(message, *args, **kwargs)
+
+        monkeypatch.setattr(client, "emit", record)
+        try:
+            client.connect(site_id="e2e", handshake_max_retries=5)
+            assert client.noise_transport is not None
+        finally:
+            client.close()
+        # XXpsk2 sends a second frame, which names no pattern. A KKpsk0 that
+        # fails is followed by an XXpsk2 attempt, so the last name counts.
+        return [p for p in patterns if p][-1]
+
     hub.start_core(logname="core_kk.log")
-    assert _wait_port(hub.ws_port)
-    time.sleep(1)
 
-    c1 = _connect(hub, STRONG_KEY, STRONG_PW, retries=5)
-    try:
-        assert c1.noise_transport is not None
-    finally:
-        try:
-            c1.close()
-        except Exception:
-            pass
-
-    # Reconnect WITHOUT clearing pins so KKpsk0 becomes eligible.
-    c2 = HiveMessageBusClient(key=STRONG_KEY, password=STRONG_PW,
-                              host="127.0.0.1", port=hub.ws_port)
-    try:
-        c2.connect(site_id="e2e", handshake_max_retries=5)
-        selected = getattr(c2, "selected_noise_pattern", None)
-        assert selected == "KKpsk0", \
-            f"expected KKpsk0 on reconnect, observed {selected!r}"
-    finally:
-        try:
-            c2.close()
-        except Exception:
-            pass
+    assert connect_and_get_pattern(_client(hub, STRONG_KEY, STRONG_PW)) == "XXpsk2"
+    # the second client reads the pin that the first one stored
+    assert connect_and_get_pattern(_client(hub, STRONG_KEY, STRONG_PW)) == "KKpsk0"
 
 
 # ---------------------------------------------------------------------------
 # 5c. Identity pinning — a contradicted static key aborts (CRYPTO-1 §3.4.5)
 # ---------------------------------------------------------------------------
-def test_noise_pinning_aborts_on_contradicted_key(hub, caplog):
-    """A pinned Noise static key that is later contradicted (simulated MITM)
-    MUST NOT be allowed to complete a session.
+def test_noise_pinning_aborts_on_contradicted_key(hub):
+    """A server static key that contradicts the pinned one (simulated MITM) MUST
+    NOT complete a session.
 
-    What this exercises, precisely: on reconnect, ``select_noise_options``
-    sees a pinned remote key and the server still offering ``KKpsk0``, so it
-    picks KKpsk0 with ``remote_pubkey=<bogus pinned key>``
-    (``hivemind_bus_client/protocol.py`` ``negotiate``/``start_noise_handshake``
-    call around line ~334-351). Handshaking KKpsk0 against the wrong static
-    key fails cryptographically inside ``start_noise_handshake``/
-    ``read_message``, which is caught and routed through ``_abort_noise``
-    (~line 427): ``noise_transport`` is cleared and the connection is closed,
-    but ``handshake_event`` is deliberately never set. ``wait_for_handshake``
-    then exhausts ``handshake_max_retries`` waiting on that event and raises
-    ``RuntimeError``, which propagates out of ``connect()``. That raise is the
-    guarantee this test checks — not the floor config.
-
-    The ``min_protocol_version=3`` floor config exercises no enforcement path:
-    hivemind-core's ``handle_handshake_message`` never reads it and the client
-    never reads it either — it is set here only to keep this hub's config
-    identical to the other v3-floor tests in this module, not because the
-    floor does anything. Note this test does NOT exercise CRYPTO-1 §3.4.5's
-    pinned-mismatch branch (``hivemind_bus_client/protocol.py`` ~399-402,
-    reached when the handshake completes but the resulting static key differs
-    from the pin) — that branch remains uncovered; a bogus pin fails earlier,
-    inside the KKpsk0 handshake itself, before that branch is ever reached.
+    The client holds a pin, so it first tries KKpsk0 against the pinned key,
+    which this server cannot complete. It then retries once with XXpsk2, where
+    the server presents its real static key. The client compares that key with
+    the pin, refuses the server and stops, which ``connect()`` reports as a
+    ``ConnectionRefusedError``.
     """
-    hub.set_config(min_protocol_version=3)
     hub.start_core(logname="core_pin.log")
-    assert _wait_port(hub.ws_port)
-    time.sleep(1)
 
     # First connect pins the genuine server static key via TOFU.
     c1 = _connect(hub, STRONG_KEY, STRONG_PW, retries=5)
-    try:
-        assert c1.noise_transport is not None, "baseline XXpsk2 must succeed"
-        pins = dict(c1.identity.pinned_noise_keys)
-        assert pins, "a completed XXpsk2 handshake must pin the server static key"
-    finally:
-        try:
-            c1.close()
-        except Exception:
-            pass
+    c1.close()
+    pins = dict(c1.identity.pinned_noise_keys)
+    assert pins, "a completed XXpsk2 handshake must pin the server static key"
 
-    # Corrupt every pin to a bogus key (the MITM's key) and persist it.
-    bogus = "00" * 32
     for node_id in pins:
-        c1.identity.pin_noise_key(node_id, bogus)
-    c1.identity.save()
+        c1.identity.pin_noise_key(node_id, "ab" * 32)
 
-    # Reconnect WITHOUT clearing pins: the pinned (now bogus) key is fed to
-    # KKpsk0 as remote_pubkey, so the handshake fails authentication and
-    # connect() must raise rather than silently leaving a usable session.
-    c2 = HiveMessageBusClient(key=STRONG_KEY, password=STRONG_PW,
-                              host="127.0.0.1", port=hub.ws_port)
-    caplog.set_level(logging.ERROR)
-    raised = None
+    # Reconnect WITHOUT clearing pins.
+    c2 = _client(hub, STRONG_KEY, STRONG_PW)
     try:
-        with pytest.raises(Exception) as exc_info:
-            c2.connect(site_id="e2e", handshake_max_retries=1)
-        raised = exc_info.value
+        with pytest.raises(ConnectionRefusedError,
+                           match="does not match the pinned key"):
+            c2.connect(site_id="e2e", handshake_max_retries=5)
     finally:
-        try:
-            c2.close()
-        except Exception:
-            pass
+        c2.close()
 
-    assert raised is not None, (
-        "a contradicted pinned static key MUST cause connect() to raise: "
-        "wait_for_handshake must exhaust its retries and raise since "
-        "_abort_noise never sets handshake_event")
-    assert not c2.handshake_event.is_set(), (
-        "handshake_event is the real authorization signal for a usable "
-        "session (wait_for_handshake blocks on it, connect() only proceeds "
-        "once it is set) — a contradicted pin must leave it unset")
+    assert not c2.handshake_event.is_set(), \
+        "handshake_event marks a usable session; a refused server must not set it"
     assert c2.noise_transport is None, \
         "no Noise transport may be left installed after an aborted handshake"
-    abort_evidence = (
-        "aborting protocol v3 connection" in caplog.text
-        or re.search(r"handshake|noise|abort", str(raised), re.I) is not None
-    )
-    assert abort_evidence, (
-        "the failure must be traceable to a handshake/noise abort (via the "
-        "client's 'aborting protocol v3 connection' log line or the raised "
-        "error), so this test cannot pass on an unrelated connect failure "
-        f"(e.g. a port/timeout issue); observed error: {raised!r}")
 
 
 # ---------------------------------------------------------------------------
