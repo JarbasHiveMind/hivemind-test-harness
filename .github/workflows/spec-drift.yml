@@ -1,0 +1,36 @@
+name: Specification drift
+
+# Red when the specifications on the dev branch of JarbasHiveMind/architecture
+# no longer match spec_coverage/clauses.tsv. Not a check on pull requests:
+# tests.yml compares the list with the commit that the list names.
+
+on:
+  schedule:
+    - cron: '43 4 * * 1'
+  workflow_dispatch: {}
+
+permissions:
+  contents: read
+
+jobs:
+  spec-drift:
+    runs-on: ubuntu-latest
+
+    steps:
+    - uses: actions/checkout@v7
+      with:
+        persist-credentials: false
+
+    - name: Clone the specifications
+      run: |
+        git clone --quiet https://github.com/JarbasHiveMind/architecture "$RUNNER_TEMP/architecture" || {
+          echo "::error title=No answer from GitHub::Could not clone JarbasHiveMind/architecture. This says nothing about the clause list: run the job again."
+          exit 1
+        }
+
+    - name: Compare the clause list with the dev branch
+      run: |
+        python3 spec_coverage/extract.py "$RUNNER_TEMP/architecture" origin/dev --check || {
+          echo "::error title=The specifications changed::In a clone of architecture, run 'python spec_coverage/extract.py <clone> origin/dev'. It writes the list and its commit to spec_coverage/clauses.tsv. Then run 'python spec_coverage/gate.py' and review each test that it names."
+          exit 1
+        }

@@ -57,9 +57,10 @@ A marked test for a known defect needs
 
 | Job | Red when |
 |---|---|
-| `spec-coverage-lint` | a clause has no mark and no line; a clause has both; a mark or a line names an unknown id; two marked tests have one name; the clause list differs from the specifications; a test of the gate fails |
+| `spec-coverage-lint` | a clause has no mark and no line; a clause has both; a mark or a line names an unknown id; two marked tests have one name; the clause list differs from the commit of `architecture` that it names; a test of the gate fails |
 | `spec-coverage` | a marked test, or one parameter or subtest of it, ran in no job, was skipped or deselected in every job, or failed |
 | `spec-elsewhere` (nightly) | a test of an `elsewhere` line is gone |
+| `spec-drift` (weekly) | the clause list differs from the `dev` branch of `architecture` |
 
 Each test job writes the outcome of its marked tests to a file, with
 `--clause-results` in `PYTEST_ADDOPTS`, and uploads it. `spec-coverage` joins
@@ -68,8 +69,8 @@ test, but it cannot tell whether the CI of the other repository skips it.
 
 ### Update the clause list
 
-`spec-coverage-lint` compares the list with the `dev` branch of `architecture`.
-When a specification changes, the job is red until the list follows:
+Pull requests compare the list with the commit in its first line; only the weekly `spec-drift` job compares it with `dev`.
+When that job is red, update the list and its commit:
 
 ```bash
 git clone https://github.com/JarbasHiveMind/architecture <clone of architecture>
