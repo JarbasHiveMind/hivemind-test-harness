@@ -155,9 +155,10 @@ class Hub:
         (its fixed 5679 would be a second hardcoded-port collision under
         ``-n auto`` and no test exercises it).
         """
-        if not self.server_json.exists():
-            self.cli("print-config")
-        cfg = json.loads(self.server_json.read_text())
+        cfg = {}
+        if self.server_json.exists():
+            cfg = json.loads(self.server_json.read_text())
+        self.server_json.parent.mkdir(parents=True, exist_ok=True)
         net = cfg.get("network_protocol", {})
         ws = dict(net.get("hivemind-websocket-plugin",
                           {"host": "0.0.0.0", "ssl": False}))
@@ -298,11 +299,6 @@ def _connect(hub, key, password, retries=4, **kw):
     return c
 
 
-# ---------------------------------------------------------------------------
-# 1. happy path — XXpsk2 handshake + encrypted bus round-trip
-# ---------------------------------------------------------------------------
-@pytest.mark.xfail(strict=True, raises=FileNotFoundError,
-                   reason="hivemind-test-harness#110")
 def test_a_hub_sets_its_ports_when_there_is_no_config_file(tmp_path):
     hub = Hub(tmp_path)
     hub._apply_dynamic_ports()
@@ -311,6 +307,9 @@ def test_a_hub_sets_its_ports_when_there_is_no_config_file(tmp_path):
     assert cfg["agent_protocol"]["hivemind-ovos-agent-plugin"]["port"] == hub.mb_port
 
 
+# ---------------------------------------------------------------------------
+# 1. happy path — XXpsk2 handshake + encrypted bus round-trip
+# ---------------------------------------------------------------------------
 def test_v3_noise_handshake_and_encrypted_roundtrip(hub):
     hub.start_core()
 
