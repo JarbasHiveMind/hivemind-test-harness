@@ -155,9 +155,10 @@ class Hub:
         (its fixed 5679 would be a second hardcoded-port collision under
         ``-n auto`` and no test exercises it).
         """
-        if not self.server_json.exists():
-            self.cli("print-config")
-        cfg = json.loads(self.server_json.read_text())
+        cfg = {}
+        if self.server_json.exists():
+            cfg = json.loads(self.server_json.read_text())
+        self.server_json.parent.mkdir(parents=True, exist_ok=True)
         net = cfg.get("network_protocol", {})
         ws = dict(net.get("hivemind-websocket-plugin",
                           {"host": "0.0.0.0", "ssl": False}))
@@ -296,6 +297,14 @@ def _connect(hub, key, password, retries=4, **kw):
         c.close()
         raise
     return c
+
+
+def test_a_hub_sets_its_ports_when_there_is_no_config_file(tmp_path):
+    hub = Hub(tmp_path)
+    hub._apply_dynamic_ports()
+    cfg = json.loads(hub.server_json.read_text())
+    assert cfg["network_protocol"]["hivemind-websocket-plugin"]["port"] == hub.ws_port
+    assert cfg["agent_protocol"]["hivemind-ovos-agent-plugin"]["port"] == hub.mb_port
 
 
 # ---------------------------------------------------------------------------
