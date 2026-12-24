@@ -301,6 +301,16 @@ def _connect(hub, key, password, retries=4, **kw):
 # ---------------------------------------------------------------------------
 # 1. happy path — XXpsk2 handshake + encrypted bus round-trip
 # ---------------------------------------------------------------------------
+@pytest.mark.xfail(strict=True, raises=FileNotFoundError,
+                   reason="hivemind-test-harness#110")
+def test_a_hub_sets_its_ports_when_there_is_no_config_file(tmp_path):
+    hub = Hub(tmp_path)
+    hub._apply_dynamic_ports()
+    cfg = json.loads(hub.server_json.read_text())
+    assert cfg["network_protocol"]["hivemind-websocket-plugin"]["port"] == hub.ws_port
+    assert cfg["agent_protocol"]["hivemind-ovos-agent-plugin"]["port"] == hub.mb_port
+
+
 def test_v3_noise_handshake_and_encrypted_roundtrip(hub):
     hub.start_core()
 
