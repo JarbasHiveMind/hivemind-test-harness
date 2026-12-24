@@ -18,6 +18,7 @@ TS-ACL-01 through TS-ACL-08
 """
 import threading
 import time
+from uuid import uuid4
 
 import pytest
 from ovos_bus_client.message import Message
@@ -142,15 +143,16 @@ class TestSkillBlacklist:
         agent.clear()
         s0 = b.get_satellite("S0")
 
+        session_id = str(uuid4())
         cap = open_capture(agent)
-        s0.send(make_utterance("hello world", DEFAULT_PIPELINE, s0.shim.session_id))
+        s0.send(make_utterance("hello world", DEFAULT_PIPELINE, session_id))
         messages = cap.wait(timeout=15)
 
         # hello-world should NOT match — should get fallback or intent failure
         assert intent_matched(messages, SKILL_HELLO) is None, (
             f"Blacklisted skill executed.\nCaptured: {[m.msg_type for m in messages]}"
         )
-        assert utterance_ended(messages), (
+        assert utterance_ended(messages, session_id), (
             f"Utterance did not reach the end of the hub pipeline.\nCaptured: {[m.msg_type for m in messages]}"
         )
 
@@ -200,14 +202,15 @@ class TestIntentBlacklist:
         agent.clear()
         s0 = b.get_satellite("S0")
 
+        session_id = str(uuid4())
         cap = open_capture(agent)
-        s0.send(make_utterance("hello world", HELLO_PIPELINE, s0.shim.session_id))
+        s0.send(make_utterance("hello world", HELLO_PIPELINE, session_id))
         messages = cap.wait(timeout=15)
 
         assert intent_matched(messages, SKILL_HELLO, "greetings") is None, (
             f"Blacklisted intent was executed.\nCaptured: {[m.msg_type for m in messages]}"
         )
-        assert utterance_ended(messages), (
+        assert utterance_ended(messages, session_id), (
             f"Utterance did not reach the end of the hub pipeline.\nCaptured: {[m.msg_type for m in messages]}"
         )
 

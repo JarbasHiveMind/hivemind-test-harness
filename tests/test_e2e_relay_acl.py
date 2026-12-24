@@ -10,6 +10,8 @@ Test IDs
 TS-RACL-01 through TS-RACL-05
 """
 
+from uuid import uuid4
+
 import pytest
 from ovos_spec_tools import SpecMessage
 
@@ -107,11 +109,12 @@ class TestRelayBlacklistPropagation:
         agent.clear()
         s0 = b.get_satellite("S0")
 
+        session_id = str(uuid4())
         cap = open_capture(agent)
-        s0.send(make_utterance("hello world", DEFAULT_PIPELINE, s0.shim.session_id))
+        s0.send(make_utterance("hello world", DEFAULT_PIPELINE, session_id))
         messages = cap.wait(timeout=15)
 
-        assert utterance_ended(messages), (
+        assert utterance_ended(messages, session_id), (
             f"The utterance did not reach the end of the pipeline.\nCaptured: {[m.msg_type for m in messages]}"
         )
         assert intent_matched(messages, SKILL_HELLO) is None, (
@@ -145,11 +148,12 @@ class TestLeafBlacklistAtRelay:
         agent.clear()
         s0 = b.get_satellite("S0")
 
+        session_id = str(uuid4())
         cap = open_capture(agent)
-        s0.send(make_utterance("what time is it", DEFAULT_PIPELINE, s0.shim.session_id))
+        s0.send(make_utterance("what time is it", DEFAULT_PIPELINE, session_id))
         messages = cap.wait(timeout=15)
 
-        assert utterance_ended(messages), (
+        assert utterance_ended(messages, session_id), (
             f"The utterance did not reach the end of the pipeline.\nCaptured: {[m.msg_type for m in messages]}"
         )
         assert intent_matched(messages, SKILL_DATETIME) is None, (
