@@ -85,7 +85,7 @@ The server admits only the message types in the `allowed_types` of a client. A s
 ## Rules that CI enforces
 
 - Each `tests/test_e2e_*.py` module must be in exactly one shard of the `ovos-e2e` job. `test/test_e2e_sharding.py` checks this.
-- A test has a limit of 30 seconds in `harness-tests`. The `ovos-e2e` job gives each test 300 seconds.
+- The default limit of a test is 30 seconds in `harness-tests` and 300 seconds in `ovos-e2e`. A `pytest.mark.timeout(<seconds>)` mark on a test or a module replaces the default in both jobs.
 - pytest runs with `--strict-markers`. Register a new marker in `pyproject.toml`.
 - A test that proves a specification clause has the `clause` mark. See [Protocol coverage](02-protocol-coverage.md).
 

@@ -62,7 +62,9 @@ A marked test for a known defect needs
 - A mark or a line names an unknown id.
 - Two marked tests have one name.
 - The clause list differs from the commit of `architecture` that it names.
-- A test of the gate fails.
+- A line of the status file is not valid, for example a second line for one clause or an `untestable` line without a reason.
+- A clause mark is not a decorator of a function or a class, for example in `pytestmark`.
+- A test in `test/` fails: a test of the gate, or the check that each `tests/test_e2e_*.py` module is in exactly one shard.
 
 The other jobs check these things:
 

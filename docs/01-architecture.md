@@ -33,7 +33,7 @@ flowchart LR
     M <--> A["Agent protocol<br/>FakeBus or MiniCroft"]
 ```
 
-The handshake and the encryption run in this path. No transport plugin loads, so the path does not cover sockets or WebSocket framing.
+The Noise handshake runs in this path. After the handshake, the server encrypts each frame that it sends to a satellite. A frame from a satellite reaches the server as an object, without serialization or encryption. No transport plugin loads, so the path does not cover sockets or WebSocket framing.
 
 ## Transports
 

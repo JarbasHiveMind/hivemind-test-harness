@@ -71,13 +71,16 @@ The plot tests in `tests/test_topology_plots.py` need the `plot` extra. They wri
 
 The MicroPython modules need a clone of [hivemind-micropython-client](https://github.com/JarbasHiveMind/hivemind-micropython-client). Put it beside this repository, or give its path in `HIVEMIND_MICROPYTHON_CLIENT`. Without it, the modules skip.
 
-The JavaScript test needs Node.js, [HiveMind-js](https://github.com/JarbasHiveMind/HiveMind-js) and three Node packages. Install the packages in the root of this repository:
+The JavaScript test needs Node.js, [HiveMind-js](https://github.com/JarbasHiveMind/HiveMind-js) and three Node packages. Node looks for the `@noble` packages in the folders above `hivemind.js`. Thus, clone HiveMind-js into the root of this repository, and install the packages in the same root:
 
 ```bash
+git clone https://github.com/JarbasHiveMind/HiveMind-js hivemind-js-src
 npm install ws @noble/hashes@2.4.0 @noble/ciphers@2.4.0
-HIVEMIND_JS_PATH=<clone of HiveMind-js>/static/js/hivemind.js \
+HIVEMIND_JS_PATH="$PWD/hivemind-js-src/static/js/hivemind.js" \
   .venv/bin/python -m pytest tests/test_js_e2e.py -v
 ```
+
+For a clone in another place, also run `npm install` in that clone.
 
 ## Environment variables
 
