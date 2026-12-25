@@ -112,7 +112,7 @@ hivescope loads a pytest plugin that points the XDG folders at a temporary folde
 
 `tests.yml` runs on pushes and pull requests to `master`, `dev` and `main`.
 
-A fourth workflow, `docs-mirror.yml`, proposes a copy of `docs/api.md` and `docs/nodes.md` to hivescope after a push to `dev`.
+A fourth workflow, `docs-mirror.yml`, starts when a push to `dev` changes `docs/api.md` or `docs/nodes.md`. It opens a draft pull request with a copy of both files in hivescope. It needs the `HIVEMIND_PAT` secret, and without the secret it skips the copy.
 
 ---
 [← Prev](04-writing-tests.md) · [Home](index.md) · [Next →](06-e2e-skill-tests.md)

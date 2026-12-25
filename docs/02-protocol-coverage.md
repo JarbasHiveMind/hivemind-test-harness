@@ -74,9 +74,9 @@ The other jobs check these things:
 | `spec-elsewhere` (each night) | A test that an `elsewhere` line names is gone |
 | `spec-drift` (each week) | The clause list differs from the `dev` branch of `architecture` |
 
-Each test job writes the outcome of its marked tests to a file, with
+Each test job of `tests.yml` writes the outcome of its marked tests to a file, with
 `--clause-results` in `PYTEST_ADDOPTS`, and uploads it. `spec-coverage` joins
-the files of all jobs and shards. The `elsewhere` check finds the name of the
+the files of these jobs and shards. The nightly `slow-tests` job writes no such file. The `elsewhere` check finds the name of the
 test, but it cannot tell whether the CI of the other repository skips it.
 
 ### Update the clause list
@@ -121,7 +121,7 @@ The second column names the CI jobs that run at least one test of the module. `s
 | Module | CI job | What it tests |
 |---|---|---|
 | `test_acl.py` | harness-tests | Skill and intent blacklists on the session, and `allowed_types` |
-| `test_all_topologies.py` | harness-tests, slow-tests | The same message types on each topology fixture |
+| `test_all_topologies.py` | harness-tests, slow-tests | `BUS`, `PROPAGATE` and `ESCALATE` on six topology fixtures. `BROADCAST`, `SHARED_BUS` and `BINARY` on the smaller ones |
 | `test_audio_transformers.py` | harness-tests | Transformer hooks of the audio binary protocol |
 | `test_binary.py` | harness-tests | Binary payloads |
 | `test_broadcast.py` | harness-tests | `BROADCAST` from the server, an admin and a non-admin, and `target_site_id` |
@@ -147,7 +147,7 @@ The second column names the CI jobs that run at least one test of the module. `s
 | `test_e2e_skills.py` | ovos-e2e (6) | Date-time, personal, naptime, fallback, easter-eggs and spelling skills |
 | `test_e2e_stop.py` | ovos-e2e (6) | The stop command |
 | `test_e2e_volume_phal.py` | ovos-e2e (6) | Volume messages that reach the satellite |
-| `test_embedded_clients.py` | micropython-e2e | The MicroPython client against an in-process server |
+| `test_embedded_clients.py` | micropython-e2e | Settings and message callbacks of the MicroPython client, without a server |
 | `test_embedded_comprehensive.py` | embedded-tests | MicroPython client cryptography and binary protocol |
 | `test_embedded_interop.py` | embedded-tests | Cryptography between the MicroPython client and hivemind-bus-client |
 | `test_escalate.py` | harness-tests | `ESCALATE` and `can_escalate` |

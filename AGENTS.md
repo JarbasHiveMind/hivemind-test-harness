@@ -62,4 +62,4 @@ python3 docs/check_examples.py
 - Most tests use in-process calls, which load no transport plugin. Say which transport a test uses. See [docs/01-architecture.md](docs/01-architecture.md).
 - The load tests print latency numbers and assert no time limit, because the numbers depend on the host.
 - The `tornado_hub` fixture skips when `hivemind-websocket-protocol` is not installed.
-- `docs-mirror.yml` copies `docs/api.md` and `docs/nodes.md` to hivescope. Keep those file names.
+- `docs-mirror.yml` reads `docs/api.md` and `docs/nodes.md` by name to propose a copy to hivescope. Keep those file names. Without the `HIVEMIND_PAT` secret, the workflow skips the copy.
