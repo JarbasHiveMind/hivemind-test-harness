@@ -1,26 +1,40 @@
-# Node Implementations
+# Node Roles
+<!-- agent-hint
+covers: the master node, the satellite node and the relay of the simulator
+source: hivescope node.py and topology.py, tests/conftest.py
+generated: no
+verify: grep -n "add_relay" tests/conftest.py
+see: api.md, 01-architecture.md
+-->
 
-The test harness provides two main actor types that simulate HiveMind protocol participants.
+The tests build each mesh from three roles. The classes are in [hivescope](https://github.com/JarbasHiveMind/hivescope).
 
-- **Source File**: `hivescope/node.py` (in the [hivescope](https://github.com/JarbasHiveMind/hivescope) repo — the harness itself only depends on it, see `README.md#dependency-hivescope`)
+## Master node
 
-## 1. `MasterNode`
-Wraps a real `HiveMindListenerProtocol` but swaps the standard network and agent backends for test versions.
-- **`create()`**: Factory method that instantiates the node with `TestAgentProtocol`, `TestBinaryProtocol`, and `TestNetworkProtocol`.
-- **`register_satellite()`**: Pre-populates the node's `InMemoryClientDatabase` so that specific satellite keys are authorized to connect.
-- **`recorder`**: An instance of `MessageRecorder` that captures every message passing through this node.
-- **Source**: `MasterNode` class.
+A `MasterNode` holds the server class of hivemind-core, with test plugins for the agent, the binary data and the network.
 
-## 2. `SatelliteNode`
-Simulates a HiveMind satellite device.
-- **`InProcessHiveShim`**: Instead of a WebSocket client, this node uses a "shim" that calls the master node's methods directly. This shim maintains compatibility with the `HiveMindSlaveProtocol` used by real satellites.
-- **`send()`**: Delivers a `HiveMessage` to the connected master.
-- **`on_mycroft()`**: Registers a callback for AI messages received from the master.
-- **Source**: `SatelliteNode` and `InProcessHiveShim` classes.
+| Member | Use |
+|---|---|
+| `hm_protocol` | The `HiveMindListenerProtocol` under test. Set a callback, for example `escalate_callback` |
+| `agent_protocol` | The agent bus and the messages that it got |
+| `register_satellite(key)` | Add a client to the database |
+| `emit_on_bus(message)` | Act as a skill that emits a message |
+| `send_to_all(message)` | Send a frame to each connected client |
 
-## In-Process Communication
-Because both nodes reside in the same memory space, tests can easily inspect the state of the master's database, the recorder's logs, or the internal bus of the mock agent during execution.
-- **Instrumentation**: The `_instrument_master()` helper function hooks into the protocol's message handlers to feed the `recorder`.
+## Satellite node
+
+A `SatelliteNode` holds the client protocol of hivemind-bus-client. It opens no WebSocket.
+
+| Member | Use |
+|---|---|
+| `send(message)` | Send to the master node. A `Message` goes as `BUS`. Without a session, it gets the session of the satellite |
+| `internal_bus` | The local `FakeBus` of the device |
+| `shim.emitter` | Listen for HiveMind frames by message type |
+| `peer` | The peer id of the connection |
+
+## Relay
+
+`add_relay()` makes one node with two sides. The `upstream` side is a satellite of the node above. The `listener` side is a master node for the nodes below. Both sides share one agent bus.
 
 ---
-[← API Reference: hivemind-test-harness](api.md) · [Home](index.md)
+[← Prev](api.md) · [Home](index.md)

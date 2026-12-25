@@ -1,24 +1,22 @@
 # HiveMind Test Harness
+<!-- agent-hint
+covers: the reading order of the docs pages
+source: tests/, spec_coverage/, .github/workflows/
+generated: no
+verify: python3 docs/check_examples.py
+see: ../README.md
+-->
 
-In-process protocol test framework for HiveMind. Simulates complex network topologies without sockets or external AI backends. Used for protocol verification, integration testing, and performance benchmarking.
+The harness tests HiveMind behaviour that crosses repository boundaries. To install it, read the [README](../README.md).
 
-## Documentation Guides
-
-| Document | Purpose |
+| Page | What you get there |
 |---|---|
-| [01-architecture.md](01-architecture.md) | Plugin design, in-process message flow, component map |
-| [02-protocol-coverage.md](02-protocol-coverage.md) | Coverage of the specification clauses, the `clause` marker and the test modules |
-| [03-topologies.md](03-topologies.md) | Network topology definitions (T1–T9) with fixture summary |
-| [04-test-scenarios.md](04-test-scenarios.md) | Individual test scenario catalogue (Groups 1–12) |
-| [05-implementation.md](05-implementation.md) | Code structure, class designs, pytest fixtures |
-| [06-e2e-skill-tests.md](06-e2e-skill-tests.md) | E2E skill tests: real OVOS skills through HiveMind, continuous dialog, PHAL, ACL, stop |
-| [07-message-routing.md](07-message-routing.md) | Context keys, session_id lifecycle, reverse routing, `TestAgentProtocol` production parity |
-| [api.md](api.md) | API reference for all harness classes |
-| [nodes.md](nodes.md) | `MasterNode` and `SatelliteNode` implementation details |
-
-## Key Concepts
-
-- **In-Process Communication**: `TestNetworkProtocol` bypasses WebSocket. Tests run fast and stay deterministic.
-- **Topology DSL**: `TopologyBuilder` defines Master-Satellite-Relay hierarchies programmatically.
-- **Message Recording**: `MessageRecorder` captures every `HiveMessage` for assertions.
-- **Production Parity**: `TestAgentProtocol` reverse routing is ported verbatim from `OVOSProtocol`.
+| [1. Architecture](01-architecture.md) | The parts of the harness and the transports that the tests use |
+| [2. Protocol coverage](02-protocol-coverage.md) | Specification clauses and the list of test modules |
+| [3. Topologies](03-topologies.md) | The topology fixtures |
+| [4. Write a test](04-writing-tests.md) | Fixtures, helpers and the rules that CI enforces |
+| [5. Run the tests](05-running-tests.md) | Commands, CI jobs, environment variables and other runtimes |
+| [6. Skill tests](06-e2e-skill-tests.md) | Real OVOS skills behind hivemind-core |
+| [7. Message routing](07-message-routing.md) | Where a message goes, and what happens to its context |
+| [8. API names](api.md) | The hivescope names that the tests use |
+| [9. Node roles](nodes.md) | Master node, satellite node and relay |
