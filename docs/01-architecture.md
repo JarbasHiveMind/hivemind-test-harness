@@ -41,7 +41,7 @@ The handshake and the encryption run in this path. No transport plugin loads, so
 |---|---|---|
 | In-process calls | Most modules | Routing, handshake, access control and sessions |
 | WebSocket on localhost (`use_loopback=True`) | `test_hivemind_bus_client_e2e.py`, `test_js_e2e.py`, `test_micropython_e2e.py` | A real client connects to the server class |
-| Real Tornado listener (`HiveMindWebsocketProtocol`) | `test_load_admission.py` | Admission cost on the single IOLoop of the listener |
+| Real Tornado listener (`HiveMindTornadoWebSocket` of hivemind-websocket-protocol) | `test_load_admission.py` | Admission cost on the single IOLoop of the listener |
 | `hivemind-core listen` subprocess | `test_protocol_v3_noise.py` | Console scripts, configuration files, stored key pins and close reasons |
 
 ---

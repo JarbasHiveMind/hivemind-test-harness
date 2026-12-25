@@ -21,7 +21,7 @@ The setup and the protocol tests, as the `harness-tests` job in `.github/workflo
 
 ```bash
 uv venv
-uv pip install --prerelease=allow -e ".[dev]"
+uv pip install --python .venv/bin/python --prerelease=allow -e ".[dev]"
 .venv/bin/python -m pytest tests/ -v --tb=short -m "not slow" \
   --ignore-glob='tests/test_e2e_*.py' --ignore-glob='tests/test_embedded_*.py' \
   --ignore=tests/test_micropython_e2e.py --ignore=tests/test_helloworld_hivemind.py \
@@ -58,7 +58,7 @@ python3 docs/check_examples.py
 
 ## Conventions
 
-- `pyproject.toml` sets minimum versions only, with a comment that gives the reason. There is no lockfile, so that CI tests the latest prereleases.
+- `pyproject.toml` sets minimum versions, and comments give the reasons. Some dependencies have no version. The one maximum is `scikit-learn<1.7`. There is no lockfile, so that CI tests the latest prereleases.
 - Most tests use in-process calls, which load no transport plugin. Say which transport a test uses. See [docs/01-architecture.md](docs/01-architecture.md).
 - The load tests print latency numbers and assert no time limit, because the numbers depend on the host.
 - The `tornado_hub` fixture skips when `hivemind-websocket-protocol` is not installed.

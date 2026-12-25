@@ -22,6 +22,12 @@ The harness has no API of its own. Its tests import the simulator from [hivescop
 | `make_identity` | `hivescope.utils` | A node identity for a test |
 | `assert_policy_denied` | `hivescope.assertions` | Check that the server refused a message |
 | `assert_session_id_natted` | `hivescope.assertions` | Check the prefix of a session id |
+| `assert_session_inbound_preserved` | `hivescope.assertions` | Check that a message keeps its session fields on the agent bus |
+| `assert_sessions_isolated` | `hivescope.assertions` | Check that the session ids of one connection stay separate |
+| `assert_session_contents_merged_over_baseline` | `hivescope.assertions` | Check that the connection session fills the fields that a message omits |
+| `plot_topology_builder` | `hivescope.topology_plot` | Plot a topology |
+| `plot_hive_mapper` | `hivescope.topology_plot` | Plot the map of the mesh that a node discovered |
+| `plot_topology_and_discovery` | `hivescope.topology_plot` | Plot a topology and that map |
 
 ## TopologyBuilder
 

@@ -63,7 +63,7 @@ Large topologies and load tests have the `slow` mark. Give them a long time limi
   tests/test_load_admission.py -m slow --timeout=1800
 ```
 
-The load tests check that each connection is admitted without errors. They print latency numbers and set no latency limit, because latency depends on the host. Add `-s` to see the numbers.
+The load tests check that each connection is admitted without errors. They print latency numbers and set no latency limit, because latency depends on the host.
 
 The plot tests in `tests/test_topology_plots.py` need the `plot` extra. They write PNG files to the pytest temporary folder. Use `--basetemp` to keep the files.
 
@@ -85,9 +85,9 @@ HIVEMIND_JS_PATH=<clone of HiveMind-js>/static/js/hivemind.js \
 |---|---|---|---|
 | `HIVEMIND_LOAD_CLIENTS` | 100 | `tests/test_load_admission.py` | Number of connections in the load tests |
 | `HIVEMIND_LOAD_HANDSHAKE_CLIENTS` | 15 | `tests/test_load_admission.py` | Number of connections that do a full handshake |
-| `HIVEMIND_MICROPYTHON_CLIENT` | none | `tests/test_micropython_e2e.py` | Path of the MicroPython client |
+| `HIVEMIND_MICROPYTHON_CLIENT` | beside the repository | `tests/test_micropython_e2e.py` | Path of the MicroPython client. The three `tests/test_embedded_*.py` modules read it too |
 | `HIVEMIND_JS_PATH` | beside the repository | `test_helpers/js_e2e_driver.mjs` | Path of `hivemind.js` |
-| `CI` | unset | `tests/conftest.py` | A skill that is not ready fails the test |
+| `CI` | unset | `tests/conftest.py` | A skill that is not ready fails the test. In `tests/test_protocol_v3_noise.py`, a missing console script fails the test |
 | `HARNESS_ALLOW_SKILL_SKIP` | unset | `tests/conftest.py` | With `1`, a skill that is not ready skips under CI too |
 
 hivescope loads a pytest plugin that points the XDG folders at a temporary folder for each session. Set `HIVESCOPE_NO_XDG_ISOLATION=1` to stop this.

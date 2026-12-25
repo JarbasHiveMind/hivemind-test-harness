@@ -11,7 +11,7 @@ This page shows how the harness counts its coverage of the HiveMind specificatio
 
 ## Clauses of the specifications
 
-The [ten specifications](https://github.com/JarbasHiveMind/architecture) of HiveMind hold the requirements of the protocol. `spec_coverage/clauses.tsv` lists each sentence with a MUST or SHOULD keyword. Its first line names the commit of `architecture` that the list comes from. A sentence with two keywords gives two clauses.
+The [ten specifications](https://github.com/JarbasHiveMind/architecture) of HiveMind hold the requirements of the protocol. `spec_coverage/clauses.tsv` lists each sentence with a MUST or SHOULD keyword. It leaves out the "Conformance" section of each specification, because that section repeats the body. Its first line names the commit of `architecture` that the list comes from. A sentence with two keywords gives two clauses.
 
 The list holds the id and the level of a clause, not its text. `extract.py --text` prints the sentences from a clone of `architecture`.
 

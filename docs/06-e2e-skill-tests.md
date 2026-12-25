@@ -47,7 +47,13 @@ A module skips its tests when a skill that it needs is not installed.
 | `SKILL_DICTATION` | `ovos-skill-dictation.openvoiceos` | no | test_e2e_converse_advanced.py |
 | `SKILL_TUNEIN` | `ovos-skill-tunein.openvoiceos` | no | none |
 
-The `SKILL_SPELLING` id differs from the entry point that ovos-skill-spelling registers, `skill-ovos-spelling.openvoiceos`. The spelling tests therefore skip.
+Three ids differ from the entry point that the package registers:
+
+- `SKILL_SPELLING`: ovos-skill-spelling registers `skill-ovos-spelling.openvoiceos`.
+- `SKILL_EASTER_EGGS`: skill-easter-eggs registers `skill-easter-eggs.openvoiceos`.
+- `SKILL_TUNEIN`: ovos-skill-tunein registers `skill-ovos-tunein.openvoiceos`. No module uses this id.
+
+The spelling tests and the easter-eggs tests therefore skip, also when the skill is installed.
 
 ## Test skills and mocks
 
@@ -72,7 +78,7 @@ A test that expects no answer must first prove that the utterance reached the se
 | Outbound message blacklist | hivemind-core has no outbound message blacklist. It admits messages by `allowed_types` |
 | Date and time intents | Padatious training of the skill fails in some boots, so the mark is not strict |
 
-These tests have the `xfail` mark. Two more tests can pass when they must fail: see [#105](https://github.com/JarbasHiveMind/hivemind-test-harness/issues/105) and [#106](https://github.com/JarbasHiveMind/hivemind-test-harness/issues/106).
+These tests have the `xfail` mark. Four more tests can pass when they must fail: two hello world tests ([#105](https://github.com/JarbasHiveMind/hivemind-test-harness/issues/105)) and two language tests ([#106](https://github.com/JarbasHiveMind/hivemind-test-harness/issues/106)).
 
 ---
 [← Prev](05-running-tests.md) · [Home](index.md) · [Next →](07-message-routing.md)

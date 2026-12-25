@@ -185,14 +185,18 @@ for page in pages:
         check("module name", (ROOT / "tests" / name).exists() or (ROOT / "test" / name).exists(),
               f"{page.name}: no module {name}")
 
-# 9. The imported names: a test imports each one from that module
+# 9. The imported names: a test imports each one, and no hivescope name is missing
 imports = set()
 for module in (ROOT / "tests").glob("*.py"):
     for node in ast.walk(ast.parse(module.read_text(encoding="utf-8"))):
         if isinstance(node, ast.ImportFrom):
             imports.update((node.module, alias.name) for alias in node.names)
+listed = set()
 for name, module, _use in rows("docs/api.md", "Name"):
+    listed.add(name)
     check("import", (module, name) in imports, f"no test imports {name} from {module}")
+for name in sorted({n for m, n in imports if (m or "").split(".")[0] == "hivescope"}):
+    check("listed import", name in listed, f"docs/api.md does not list {name}")
 
 # 10. The harness-tests command on the run page ignores what the workflow ignores
 command = re.search(r"<!-- command: harness-tests -->\n```bash\n(.*?)```",

@@ -13,10 +13,10 @@ This page shows where a message goes in a HiveMind mesh, as the tests of the har
 
 | Message type | What a node does |
 |---|---|
-| `BUS`, `SHARED_BUS`, `INTERCOM`, `BINARY` | The next node consumes it |
+| `BUS`, `SHARED_BUS`, `INTERCOM`, `BINARY` | The next node consumes it. The agent of a relay can send a `BUS` message up: see [Relays](#relays) |
 | `ESCALATE` | It goes up, to each node above the sender. The sender needs `can_escalate` |
 | `PROPAGATE` | It goes up and down, to all nodes but the sender. The sender needs `can_propagate` |
-| `BROADCAST` | Each connected node gets it, and relays forward it. Only the server or an admin can start it |
+| `BROADCAST` | Each connected node gets it, and relays forward it. Only the server, or an admin with `can_broadcast`, can start it |
 
 ## An utterance, from satellite to agent
 
@@ -31,7 +31,7 @@ A satellite sends a `BUS` message. hivemind-core then does these steps in `handl
 |---|---|
 | `source` and `peer` | The peer id of the connection |
 | `destination` | The label of the agent of the node |
-| `session.session_id` | For an admin, the declared id. For other clients, the declared id with a prefix of the connection |
+| `session.session_id` | For an admin, the declared id. For other clients, the declared id with a prefix that identifies the client. The prefix stays the same after a reconnect |
 
 A client cannot set `source` or `destination`. The node writes them.
 
@@ -57,7 +57,7 @@ sequenceDiagram
     participant R as Relay R1
     participant M as M0
     S->>R: BUS utterance
-    R->>M: BUS utterance, same session
+    R->>M: BUS utterance, session id with the prefix that R1 added
     M->>R: BUS speak
     R->>S: BUS speak
 ```
