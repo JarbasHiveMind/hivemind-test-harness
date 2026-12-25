@@ -214,9 +214,8 @@ class TestMutationsAreAppliedBeforeTheNextPolicy:
 
         chain.review(_msg(), _FakeClient())
 
-        # the chain can give the next policy a copy, so compare the content
-        reviewed = watcher.seen[0][0]
-        assert (reviewed.msg_type, reviewed.data) == ("replaced", {"utterances": ["swapped"]}), (
+        # the chain can give the next policy a copy, so compare the snapshot
+        assert watcher.seen[0][1:] == ("replaced", {"utterances": ["swapped"]}), (
             "a mutation that returns a replacement message must swap the "
             "message the rest of the chain reviews")
 
