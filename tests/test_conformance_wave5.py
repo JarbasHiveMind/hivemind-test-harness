@@ -261,7 +261,7 @@ class TestRawAudioFormatRejection(unittest.TestCase):
         proto = self._protocol()
         client = self._client()
 
-        proto.handle_microphone_input(b"\x00" * 128, 8000, 2, client)
+        proto.handle_microphone_input(b"\x00" * 128, 16000, 5, client)
 
         refusals = self._refusals(client)
         self.assertEqual(len(refusals), 1)
@@ -276,7 +276,7 @@ class TestRawAudioFormatRejection(unittest.TestCase):
         client = self._client()
 
         for _ in range(20):
-            proto.handle_microphone_input(b"\x00" * 128, 44100, 2, client)
+            proto.handle_microphone_input(b"\x00" * 128, 16000, 5, client)
 
         self.assertEqual(len(self._refusals(client)), 1)
 
