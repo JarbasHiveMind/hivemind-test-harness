@@ -176,6 +176,7 @@ The second column names the CI jobs that run at least one test of the module. `s
 | `test_spec_agent1.py` | harness-tests | HIVEMIND-AGENT-1 |
 | `test_spec_audio1.py` | harness-tests | HIVEMIND-AUDIO-1 |
 | `test_spec_bridge1.py` | harness-tests | HIVEMIND-BRIDGE-1 payload and session |
+| `test_spec_bridge1_session_fields.py` | harness-tests | HIVEMIND-BRIDGE-1 session fields, and the changes that the server makes |
 | `test_spec_bridge1_session_nat.py` | harness-tests | HIVEMIND-BRIDGE-1 session ids per connection |
 | `test_spec_crypto1.py` | harness-tests | HIVEMIND-CRYPTO-1 |
 | `test_spec_msg1.py` | harness-tests | HIVEMIND-MSG-1 |
