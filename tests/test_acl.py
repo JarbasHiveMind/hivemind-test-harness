@@ -25,7 +25,7 @@ class TestSkillBlacklist:
     against a live MiniCroft in tests/test_e2e_acl_skills.py.
     """
 
-    @pytest.mark.clause("BRIDGE-1/5/bd72")
+    @pytest.mark.clause("BRIDGE-1/5/6ee3")
     def test_skill_blacklist_in_session(self):
         b = TopologyBuilder()
         try:
@@ -57,7 +57,7 @@ class TestIntentBlacklist:
     tests/test_e2e_acl_skills.py.
     """
 
-    @pytest.mark.clause("BRIDGE-1/5/bd72")
+    @pytest.mark.clause("BRIDGE-1/5/6ee3")
     def test_intent_blacklist_in_session(self):
         b = TopologyBuilder()
         try:

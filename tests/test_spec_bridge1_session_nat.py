@@ -29,6 +29,7 @@ import pytest
 from ovos_bus_client.message import Message
 
 from hivemind_bus_client.message import HiveMessage, HiveMessageType
+from hivescope import Link
 from hivescope.topology import TopologyBuilder
 from hivescope.assertions import (
     assert_session_inbound_preserved,
@@ -45,7 +46,7 @@ ALLOWED = "recognizer_loop:utterance"
 def _bridge(**satellite_kwargs):
     b = TopologyBuilder()
     b.add_master("M0")
-    b.add_satellite("S0", upstream=b.get_master("M0"),
+    b.add_satellite("S0", upstream=b.get_master("M0"), link=Link(),
                     allowed_types=[ALLOWED, "speak"], **satellite_kwargs)
     b.start_all()
     return b
@@ -75,7 +76,7 @@ class TestPerMessageSessionNAT:
     not touched."""
 
     @pytest.mark.clause(
-        "BRIDGE-1/4/1e3f", "BRIDGE-1/4/ed34", "BRIDGE-1/4/c7bf.2")
+        "BRIDGE-1/4/1e3f", "BRIDGE-1/4/15b5", "BRIDGE-1/4/cdbc.2")
     def test_declared_session_id_is_natted_and_contents_preserved(self):
         b = _bridge()
         try:
@@ -125,35 +126,53 @@ class TestContentsMergedOverBaseline:
     the master's own defaults for the missing fields instead of keeping the
     satellite's real values."""
 
-    @pytest.mark.clause("BRIDGE-1/4/3f0b.1", "BRIDGE-1/4/3f0b.2")
+    @pytest.mark.clause("BRIDGE-1/4/6b31.1", "BRIDGE-1/4/6b31.2")
     def test_a_thin_message_keeps_the_hello_baseline(self):
         b = _bridge()
         try:
             s0, m0 = b.get_satellite("S0"), b.get_master("M0")
             declared = "the-session"
 
-            _hello(b, {"session_id": declared, "lang": "pt-PT", "site_id": "the-lab"})
+            baseline = {"lang": "pt-PT", "system_unit": "imperial",
+                        "location": {"lat": 41.15, "lon": -8.61, "tz": "Europe/Lisbon"}}
+            _hello(b, {"session_id": declared, **baseline})
 
-            # A later thin message names the session but carries none of the
-            # baseline fields.
+            # A later thin message names the session but carries none of these
+            # fields. The client adds only its site_id.
             _send(b, {"session_id": declared})
 
-            assert_session_contents_merged_over_baseline(
-                m0, s0, {"lang": "pt-PT", "site_id": "the-lab"})
+            session = m0.agent_protocol.last_injected(ALLOWED).context["session"]
+            assert session["lang"] == baseline["lang"]
+            assert session["system_unit"] == baseline["system_unit"]
+            # the server may add the older names of the location keys
+            assert session["location"].items() >= baseline["location"].items()
         finally:
             b.stop_all()
 
-    @pytest.mark.clause("BRIDGE-1/4/c7bf.1")
+    @pytest.mark.clause("BRIDGE-1/4/6b31.1")
+    @pytest.mark.xfail(strict=True, raises=AssertionError,
+                       reason="HiveMind-core#488: the pipeline of the HELLO is lost")
+    def test_a_thin_message_keeps_the_pipeline_of_the_hello(self):
+        b = _bridge()
+        try:
+            _hello(b, {"session_id": "the-session", "pipeline": ["my-pipeline"]})
+            _send(b, {"session_id": "the-session"})
+            assert_session_contents_merged_over_baseline(
+                b.get_master("M0"), b.get_satellite("S0"), {"pipeline": ["my-pipeline"]})
+        finally:
+            b.stop_all()
+
+    @pytest.mark.clause("BRIDGE-1/4/cdbc.1")
     def test_a_declared_field_overlays_the_hello_baseline(self):
         b = _bridge()
         try:
             s0, m0 = b.get_satellite("S0"), b.get_master("M0")
-            _hello(b, {"session_id": "the-session", "lang": "pt-PT", "site_id": "the-lab"})
+            _hello(b, {"session_id": "the-session", "lang": "pt-PT", "system_unit": "imperial"})
 
             _send(b, {"session_id": "the-session", "lang": "de-DE"})
 
             assert_session_contents_merged_over_baseline(
-                m0, s0, {"lang": "de-DE", "site_id": "the-lab"})
+                m0, s0, {"lang": "de-DE", "system_unit": "imperial"})
         finally:
             b.stop_all()
 
@@ -168,7 +187,7 @@ class TestAdminExemption:
     non-admin's "default" is namespaced like any other declared id and can
     never reach that reserved session."""
 
-    @pytest.mark.clause("POLICY-1/4.1/da63")
+    @pytest.mark.clause("POLICY-1/4.1/000a")
     def test_admin_declared_id_is_stamped_raw(self):
         b = _bridge(is_admin=True)
         try:
@@ -182,12 +201,30 @@ class TestAdminExemption:
         finally:
             b.stop_all()
 
-    def test_non_admin_default_is_natted_not_raw(self):
-        b = _bridge()
+    @pytest.mark.clause("POLICY-1/4.1/000a")
+    def test_non_admin_default_is_natted_and_not_denied(self):
+        """Two satellites name the reserved id. The server admits both, and each
+        gets a private session of its own."""
+        b = TopologyBuilder()
+        m0 = b.add_master("M0")
+        satellites = [b.add_satellite(name, upstream=m0, link=Link(), allowed_types=[ALLOWED])
+                      for name in ("S0", "S1")]
+        b.start_all()
         try:
-            s0, m0 = b.get_satellite("S0"), b.get_master("M0")
-            _send(b, {"session_id": "default"})
+            sessions = set()
+            for satellite in satellites:
+                default = {"session": {"session_id": "default"}}
+                satellite.send(HiveMessage(HiveMessageType.HELLO, default))
+                m0.agent_protocol.clear()
+                satellite.send(Message(ALLOWED, {"utterances": ["hi"]}, default))
 
-            assert_session_id_natted(m0, s0, "default")
+                delivered = m0.agent_protocol.last_injected(ALLOWED)
+                assert delivered is not None, "the server denied the reserved id"
+                assert_session_id_natted(m0, satellite, "default")
+                sessions.add(delivered.context["session"]["session_id"])
+
+                received = satellite.recorder.received(HiveMessageType.BUS.value, direction="in")
+                assert "hive.policy.denied" not in [r.payload["type"] for r in received]
+            assert len(sessions) == 2 and "default" not in sessions
         finally:
             b.stop_all()

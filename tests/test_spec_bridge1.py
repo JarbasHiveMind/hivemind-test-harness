@@ -16,11 +16,8 @@ Pinned here:
                   omitted but never carried as ``null``
   * BRIDGE-1 §4 — a stale ``pipeline`` is not reattached to a later message
 
-Not pinned, and why — see the notes at the bottom of this file: BRIDGE-1 §6
-(per-peer FIFO) cannot be honestly evaluated in the in-process shim, and the
-§4 "MUST NOT silently drop an unknown session field" clause turns out not to
-hold in the shipped code, so it is a conformance finding rather than something
-to pin.
+Not pinned, and why — see the note at the bottom of this file: BRIDGE-1 §6
+(per-peer FIFO) cannot be honestly evaluated in the in-process shim.
 """
 import pytest
 from ovos_bus_client.message import Message
@@ -207,6 +204,7 @@ class TestSessionIsPreservedIntact:
     invent the same one.
     """
 
+    @pytest.mark.clause("BRIDGE-1/4/cdbc.2")
     def test_no_session_field_is_forwarded_as_null(self):
         b = _bridge()
         try:
@@ -269,13 +267,3 @@ class TestSessionIsPreservedIntact:
 # Pinning either needs a real socket and a real IOLoop — the loopback network
 # protocol with a concurrent writer — which is a transport-level test, not a
 # bridge-level one. Left as a known gap rather than a green that means nothing.
-
-#
-# BRIDGE-1 §4 — "MUST NOT silently drop or reshape unknown session fields" is
-# NOT pinned here because the shipped code does not satisfy it. Inbound session
-# payloads go through ``Session.from_message`` (``handle_bus_message``), whose
-# schema is fixed: a field OVOS-SESSION-1 does not name is dropped on the way
-# in, before the bridge's null-strip ever sees it. Verified against a live
-# node: a session carrying ``{"future_field": {...}}`` reaches the agent bus
-# without it. That is a divergence to raise against the code or the spec, not
-# a MUST to pin green — writing an xfail here would only restate the finding.
